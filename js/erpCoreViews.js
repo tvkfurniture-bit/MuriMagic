@@ -50,15 +50,40 @@ window.MuriApp = window.MuriApp || {};
       </div>
     `;
 
-    // Mobile sticky bottom bar
+    // Mobile sticky bottom bar with full role-aware Menu modal
     const mobileBar = document.getElementById('erp-mobile-bar');
     if (mobileBar) {
       mobileBar.classList.remove('hidden');
-      const mobileItems = allowedNav.slice(0, 4);
-      mobileBar.innerHTML = mobileItems.map(function (item) {
+      const primaryMobileItems = allowedNav.slice(0, 3);
+      const isSecondaryRoute = !primaryMobileItems.some(function (it) { return it.route === activeRoute; });
+
+      mobileBar.innerHTML = primaryMobileItems.map(function (item) {
         const isAct = activeRoute === item.route;
         return `<a class="erp-mobile-btn ${isAct ? 'active' : ''}" href="${item.route}"><span>${U.escapeHtml(item.short)}</span></a>`;
-      }).join('') + (allowedNav.length > 4 ? `<a class="erp-mobile-btn" href="#/erp/finance"><span>More</span></a>` : '');
+      }).join('') + `
+        <button type="button" id="erp-mobile-more-btn" class="erp-mobile-btn ${isSecondaryRoute ? 'active' : ''}" style="background:none; border:none; cursor:pointer;">
+          <span>Menu</span>
+        </button>
+      `;
+
+      const moreBtn = document.getElementById('erp-mobile-more-btn');
+      if (moreBtn) {
+        moreBtn.onclick = function () {
+          U.openModal('MuriOps Navigation', `
+            <div class="grid" style="gap:8px;">
+              ${allowedNav.map(function (item) {
+                const isAct = activeRoute === item.route;
+                return `<a href="${item.route}" class="btn ${isAct ? 'btn-primary' : 'btn-outline'} js-mobile-nav-link" style="justify-content:flex-start;">${U.escapeHtml(item.label)}</a>`;
+              }).join('')}
+              <a href="#/" class="btn btn-rose js-mobile-nav-link" style="justify-content:flex-start;">Public Storefront ↗</a>
+            </div>
+          `, function () {
+            document.querySelectorAll('.js-mobile-nav-link').forEach(function (a) {
+              a.onclick = function () { U.closeModal(); };
+            });
+          });
+        };
+      }
     }
   }
 
@@ -68,7 +93,9 @@ window.MuriApp = window.MuriApp || {};
     try {
       data = await App.API.callApi('getErpDashboardBundle', {}, { cacheKey: 'erp_dashboard' });
     } catch (err) {
-      renderErpShell(root, '#/erp/dashboard', user, U.emptyState('Dashboard Unavailable', err.message, '<button class="btn btn-primary btn-sm" onclick="location.reload()">Retry</button>'));
+      renderErpShell(root, '#/erp/dashboard', user, U.emptyState('Dashboard Unavailable', err.message, '<button type="button" class="btn btn-primary btn-sm" id="dash-retry-btn">Retry</button>'));
+      const retry = document.getElementById('dash-retry-btn');
+      if (retry) retry.onclick = function () { renderDashboard(root, user); };
       return;
     }
 
