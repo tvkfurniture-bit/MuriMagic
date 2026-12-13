@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MURI MAGIC & MuriOps — Reusable UI Components, Charts & Bilingual QR Labels
+ * MURI MAGIC & MuriOps — Reusable UI Components, Media, Charts & QR Labels
  * File: frontend/js/ui.js
  * Depends on: js/config.js, js/api.js
  * ============================================================================
@@ -38,6 +38,13 @@ window.MuriApp = window.MuriApp || {};
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const mIdx = Number(parts[1]) - 1;
     return parts[2] + ' ' + (months[mIdx] || parts[1]) + ' ' + parts[0];
+  }
+
+  function formatFssaiLabel(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return 'FSSAI Registered Kitchen';
+    if (/fssai/i.test(clean)) return clean;
+    return 'FSSAI Reg: ' + clean;
   }
 
   function toast(message, type) {
@@ -117,7 +124,7 @@ window.MuriApp = window.MuriApp || {};
   function emptyState(title, message, ctaHtml) {
     return `
       <div class="card text-center" style="text-align:center; padding: 36px 20px;">
-        <div class="eyebrow">MuriOps</div>
+        <div class="eyebrow">Muri Magic</div>
         <h3>${escapeHtml(title)}</h3>
         <p class="tagline-italic" style="max-width:48ch; margin: 0 auto 18px;">${escapeHtml(message)}</p>
         ${ctaHtml || ''}
@@ -140,6 +147,54 @@ window.MuriApp = window.MuriApp || {};
     return `<span class="badge ${cls}">${escapeHtml(s.replace(/_/g, ' '))}</span>`;
   }
 
+  /**
+   * Renders a real product photo when `sku.image_url` is configured,
+   * with instant fallback to the Yellow/Black/Red vector pouch visual.
+   */
+  function renderProductMediaHtml(sku) {
+    const imgUrl = String((sku && sku.image_url) || '').trim();
+    const hasVideo = Boolean(sku && sku.video_url);
+    const svgFallback = App.ILLUSTRATIONS.pouchCardSvg(sku && sku.shelf_type);
+
+    const visual = imgUrl
+      ? `<img class="product-photo" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(sku.name_en || 'Muri Magic Snack')}" loading="lazy" onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='block';}" />
+         <div style="display:none;">${svgFallback}</div>`
+      : svgFallback;
+
+    return `
+      <div class="product-media-box">
+        <span class="weight-badge">${escapeHtml((sku && sku.pack_size_g) || 25)}g</span>
+        <span class="price-badge">${formatInr((sku && sku.mrp_inr) || 0)}</span>
+        ${visual}
+        ${hasVideo ? '<span class="video-pill-badge">▶ Crunch Video</span>' : ''}
+      </div>
+    `;
+  }
+
+  /**
+   * Converts YouTube / YouTube Shorts / Google Drive / MP4 URLs into a safe playable media block.
+   */
+  function renderVideoPlayerHtml(videoUrl) {
+    const url = String(videoUrl || '').trim();
+    if (!url) return '';
+
+    const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if (ytMatch && ytMatch[1]) {
+      return `<iframe class="video-embed-frame" src="https://www.youtube.com/embed/${escapeHtml(ytMatch[1])}" title="Muri Magic Product Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+    }
+
+    const driveMatch = url.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);
+    if (driveMatch && driveMatch[1]) {
+      return `<iframe class="video-embed-frame" src="https://drive.google.com/file/d/${escapeHtml(driveMatch[1])}/preview" title="Muri Magic Product Video" allow="autoplay" loading="lazy"></iframe>`;
+    }
+
+    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
+      return `<video class="video-embed-frame" controls playsinline preload="metadata"><source src="${escapeHtml(url)}" /></video>`;
+    }
+
+    return `<a class="btn btn-outline btn-sm" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">▶ Watch Product Video</a>`;
+  }
+
   function renderBarChartSvg(items, options) {
     const opts = options || {};
     if (!items || items.length === 0) {
@@ -153,14 +208,14 @@ window.MuriApp = window.MuriApp || {};
     const bars = items.map(function (it, idx) {
       const y = 8 + idx * rowH;
       const val = Number(it.value || 0);
-      const barW = Math.max(4, Math.round((val / maxVal) * 260));
-      const fill = it.color || (idx % 2 === 0 ? '#133C33' : '#856404');
+      const barW = val > 0 ? Math.max(8, Math.round((val / maxVal) * 260)) : 0;
+      const fill = it.color || (idx % 2 === 0 ? '#111111' : '#D9232E');
       return `
         <g>
-          <text x="6" y="${y + 20}" font-family="DM Sans, sans-serif" font-size="12" font-weight="600" fill="#162622">${escapeHtml(String(it.label).slice(0, 22))}</text>
-          <rect x="175" y="${y + 7}" width="260" height="18" rx="9" fill="#F4F2EE"/>
-          <rect x="175" y="${y + 7}" width="${barW}" height="18" rx="9" fill="${fill}"/>
-          <text x="444" y="${y + 20}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#133C33">${escapeHtml(opts.prefix || '')}${escapeHtml(val)}${escapeHtml(opts.suffix || '')}</text>
+          <text x="6" y="${y + 20}" font-family="DM Sans, sans-serif" font-size="12" font-weight="600" fill="#111111">${escapeHtml(String(it.label).slice(0, 22))}</text>
+          <rect x="175" y="${y + 7}" width="260" height="18" rx="9" fill="#F4F4F5"/>
+          ${barW > 0 ? `<rect x="175" y="${y + 7}" width="${barW}" height="18" rx="9" fill="${fill}"/>` : ''}
+          <text x="444" y="${y + 20}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#111111">${escapeHtml(opts.prefix || '')}${escapeHtml(val)}${escapeHtml(opts.suffix || '')}</text>
         </g>
       `;
     }).join('');
@@ -175,10 +230,6 @@ window.MuriApp = window.MuriApp || {};
     return digits ? 'https://wa.me/' + digits + '?text=' + encoded : 'https://wa.me/?text=' + encoded;
   }
 
-  /**
-   * Pure-JS Offline QR Code SVG Encoder (Versions 1..5, Byte Mode, EC Level L).
-   * Zero external API calls; scans natively on smartphone cameras.
-   */
   const QR_SPEC = {
     1: { size: 21, dataBytes: 19, ecBytes: 7, align: [] },
     2: { size: 25, dataBytes: 34, ecBytes: 10, align: [6, 18] },
@@ -261,7 +312,7 @@ window.MuriApp = window.MuriApp || {};
       for (let b = len - 1; b >= 0; b--) bits.push((val >> b) & 1);
     };
 
-    pushBits(0b0100, 4); // Byte mode
+    pushBits(0b0100, 4);
     pushBits(maxDataBytes, 8);
     for (let i = 0; i < maxDataBytes; i++) pushBits(bytes[i], 8);
     pushBits(0, Math.min(4, spec.dataBytes * 8 - bits.length));
@@ -316,13 +367,11 @@ window.MuriApp = window.MuriApp || {};
     drawFinder(0, N - 7);
     drawFinder(N - 7, 0);
 
-    // Timing patterns
     for (let i = 8; i < N - 8; i++) {
       setFunc(6, i, i % 2 === 0);
       setFunc(i, 6, i % 2 === 0);
     }
 
-    // Alignment patterns
     const alignPos = spec.align;
     for (let i = 0; i < alignPos.length; i++) {
       for (let j = 0; j < alignPos.length; j++) {
@@ -338,7 +387,6 @@ window.MuriApp = window.MuriApp || {};
       }
     }
 
-    // Reserve format strips & mandatory fixed dark module (N - 8, 8)
     setFunc(N - 8, 8, true);
     for (let i = 0; i <= 8; i++) {
       if (i !== 6) {
@@ -351,7 +399,6 @@ window.MuriApp = window.MuriApp || {};
       if (i < 7) isFunc[N - 1 - i][8] = true;
     }
 
-    // Place data bits (Mask 0: (r + c) % 2 === 0)
     const maskId = 0;
     let bitIdx = 0;
     let up = true;
@@ -372,17 +419,13 @@ window.MuriApp = window.MuriApp || {};
       up = !up;
     }
 
-    // Write ISO/IEC 18004 Format Info (EC-L, Mask 0)
     const fmt = FORMAT_INFO_L[maskId];
     for (let i = 0; i < 15; i++) {
       const bit = (fmt >> i) & 1;
-
-      // Horizontal strip along row 8
       if (i < 6) mod[8][i] = bit;
       else if (i < 8) mod[8][i + 1] = bit;
       else mod[8][N - 15 + i] = bit;
 
-      // Vertical strip along column 8 (preserving fixed dark module at N - 8, 8)
       if (i < 7) mod[N - 1 - i][8] = bit;
       else if (i === 7) mod[8][8] = bit;
       else if (i === 8) mod[7][8] = bit;
@@ -398,29 +441,29 @@ window.MuriApp = window.MuriApp || {};
         }
       }
     }
-    return `<svg viewBox="0 0 ${N + 4} ${N + 4}" width="${sz}" height="${sz}" shape-rendering="crispEdges" role="img" aria-label="Batch Verification QR Code"><rect width="${N + 4}" height="${N + 4}" fill="#FFFFFF"/><g fill="#133C33">${rects.join('')}</g></svg>`;
+    return `<svg viewBox="0 0 ${N + 4} ${N + 4}" width="${sz}" height="${sz}" shape-rendering="crispEdges" role="img" aria-label="Batch Verification QR Code"><rect width="${N + 4}" height="${N + 4}" fill="#FFFFFF"/><g fill="#111111">${rects.join('')}</g></svg>`;
   }
 
   function buildStickerLabelHtml(batch, settings) {
     const baseUrl = window.location.href.split('#')[0];
     const qrTargetUrl = baseUrl + '#/portal?b=' + encodeURIComponent(batch.batch_id);
     const qrSvg = renderQrSvg(qrTargetUrl, 86);
-    const fssai = (settings && settings.fssaiNumber) || 'FSSAI Basic Reg';
+    const fssai = formatFssaiLabel(settings && settings.fssaiNumber);
 
     return `
       <div class="sticker-label-card">
         <div class="sticker-header">
           <div>
-            <div class="font-display" style="font-size:1.05rem; font-weight:800; color:#133C33;">MURI MAGIC</div>
+            <div class="font-display" style="font-size:1.05rem; font-weight:800; color:#111111;">MURI MAGIC</div>
             <div class="tagline-italic" style="font-size:0.7rem;">Crunch Light, Snack Bright</div>
           </div>
           <span class="badge badge-gold">Net Wt: ${escapeHtml(batch.pack_size_g || 25)}g</span>
         </div>
         <div class="flex justify-between items-center gap-sm">
           <div style="flex:1;">
-            <div style="font-weight:700; color:#856404; font-size:0.98rem;">${escapeHtml(batch.sku_name_en || batch.sku_id)}</div>
-            <div class="bn-text" style="font-weight:700; color:#133C33; font-size:0.95rem;">${escapeHtml(batch.sku_name_bn || '')}</div>
-            <div style="font-size:0.75rem; color:#43524E; margin-top:6px;">
+            <div style="font-weight:700; color:#D9232E; font-size:0.98rem;">${escapeHtml(batch.sku_name_en || batch.sku_id)}</div>
+            <div class="bn-text" style="font-weight:700; color:#111111; font-size:0.95rem;">${escapeHtml(batch.sku_name_bn || '')}</div>
+            <div style="font-size:0.75rem; color:#3F3F46; margin-top:6px;">
               <div><strong>MRP:</strong> ₹${escapeHtml(batch.mrp_inr || 0)} <span style="font-size:0.68rem;">(Incl. all taxes)</span></div>
               <div><strong>Batch:</strong> <span class="tabular">${escapeHtml(batch.batch_id)}</span></div>
               <div><strong>Mfg:</strong> ${escapeHtml(batch.mfg_date)}</div>
@@ -429,10 +472,10 @@ window.MuriApp = window.MuriApp || {};
           </div>
           <div style="text-align:center; flex-shrink:0;">
             ${qrSvg}
-            <div style="font-size:0.62rem; color:#595959;">Scan for Freshness &amp; Feedback</div>
+            <div style="font-size:0.62rem; color:#52525B;">Scan for Freshness &amp; Feedback</div>
           </div>
         </div>
-        <div style="border-top:1px solid #E6E3DC; margin-top:8px; padding-top:5px; font-size:0.68rem; color:#595959; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">
+        <div style="border-top:1px solid #E4E4E7; margin-top:8px; padding-top:5px; font-size:0.68rem; color:#52525B; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">
           <span>Mfd by: Muri Magic Foods, Kolkata</span>
           <span>${escapeHtml(fssai)}</span>
         </div>
@@ -500,6 +543,7 @@ window.MuriApp = window.MuriApp || {};
     escapeHtml: escapeHtml,
     formatInr: formatInr,
     formatShortDate: formatShortDate,
+    formatFssaiLabel: formatFssaiLabel,
     toast: toast,
     openModal: openModal,
     closeModal: closeModal,
@@ -507,6 +551,8 @@ window.MuriApp = window.MuriApp || {};
     skeletonGrid: skeletonGrid,
     emptyState: emptyState,
     statusBadge: statusBadge,
+    renderProductMediaHtml: renderProductMediaHtml,
+    renderVideoPlayerHtml: renderVideoPlayerHtml,
     renderBarChartSvg: renderBarChartSvg,
     buildWhatsAppLink: buildWhatsAppLink,
     renderQrSvg: renderQrSvg,
