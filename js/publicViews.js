@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MURI MAGIC — Public Food-Category Storefront, Portal & Auth Views
+ * MURI MAGIC — Modern Snack E-Commerce Storefront, Cart & Customer Portal
  * File: frontend/js/publicViews.js
  * Depends on: js/config.js, js/api.js, js/ui.js
  * ============================================================================
@@ -12,171 +12,348 @@ window.MuriApp = window.MuriApp || {};
   'use strict';
 
   const U = App.UI;
+  const CART_KEY = 'muri_magic_cart_v1';
+  let latestCatalogCache = null;
 
   /**
-   * Opens the interactive Direct Order & WhatsApp Link Modal for a chosen SKU.
+   * Persistent Multi-Item E-Commerce Snack Cart
    */
-  function openDirectOrderModal(sku, settings) {
-    const waNumber = (settings && settings.whatsappNumber) || App.CONFIG.SOCIAL_LINKS.whatsappFallback || '';
-    const refParam = new URLSearchParams((window.location.hash.split('?')[1] || '')).get('ref') || '';
+  function readCart() {
+    try {
+      const raw = localStorage.getItem(CART_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
 
-    U.openModal('Order ' + sku.name_en, `
-      <div class="flex items-center justify-between mb-md" style="background:var(--brand-gold-soft); padding:10px 14px; border-radius:10px;">
-        <div>
-          <strong style="color:var(--brand-forest);">${U.escapeHtml(sku.name_en)}</strong>
-          <div class="bn-text" style="font-size:0.86rem; color:var(--brand-gold);">${U.escapeHtml(sku.name_bn || '')}</div>
+  function writeCart(items) {
+    localStorage.setItem(CART_KEY, JSON.stringify(items || []));
+    if (typeof App.updateCartBadge === 'function') {
+      App.updateCartBadge();
+    }
+  }
+
+  function getCartCount() {
+    return readCart().reduce(function (sum, it) { return sum + Number(it.qty_packs || 0); }, 0);
+  }
+
+  function addToCart(sku, qtyToAdd) {
+    const qty = Math.max(1, Math.floor(Number(qtyToAdd || 1)));
+    const cart = readCart();
+    const existing = cart.find(function (c) { return c.sku_id === sku.sku_id; });
+    if (existing) {
+      existing.qty_packs += qty;
+      existing.mrp_inr = Number(sku.mrp_inr || existing.mrp_inr);
+      existing.name_en = sku.name_en;
+      existing.name_bn = sku.name_bn || '';
+      existing.pack_size_g = sku.pack_size_g;
+    } else {
+      cart.push({
+        sku_id: sku.sku_id,
+        name_en: sku.name_en,
+        name_bn: sku.name_bn || '',
+        pack_size_g: Number(sku.pack_size_g || 25),
+        mrp_inr: Number(sku.mrp_inr || 0),
+        qty_packs: qty
+      });
+    }
+    writeCart(cart);
+    U.toast('Added ' + qty + '× ' + sku.name_en + ' to your snack bag!', 'info');
+  }
+
+  function addTrialComboToCart(skus) {
+    if (!skus || skus.length === 0) {
+      U.toast('Connect backend first to load flavours.', 'warning');
+      return;
+    }
+    skus.forEach(function (sku) {
+      addToCart(sku, 1);
+    });
+    openCartDrawer();
+  }
+
+  function openCartDrawer(settingsOverride) {
+    const root = document.getElementById('cart-root');
+    if (!root) return;
+    const settings = settingsOverride || (latestCatalogCache && latestCatalogCache.settings) || {};
+    const waNumber = settings.whatsappNumber || App.CONFIG.SOCIAL_LINKS.whatsappFallback || '';
+    const refParam = new URLSearchParams((window.location.hash.split('?')[1] || '')).get('ref') ||
+      localStorage.getItem('muri_ref_attribution') || '';
+
+    function renderDrawer() {
+      const cart = readCart();
+      const grandTotal = cart.reduce(function (s, it) {
+        return s + (Number(it.mrp_inr || 0) * Number(it.qty_packs || 0));
+      }, 0);
+
+      root.innerHTML = `
+        <div class="cart-drawer" role="document">
+          <div class="cart-drawer-header">
+            <div>
+              <strong class="font-display" style="font-size:1.1rem; color:#FFC700;">Your Snack Bag</strong>
+              <div style="font-size:0.78rem; color:#E4E4E7;">${getCartCount()} pack(s) · Fast WhatsApp Checkout</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" id="cart-close-btn">Close</button>
+          </div>
+          <div class="cart-drawer-body">
+            ${cart.length === 0 ? `
+              <div style="text-align:center; padding:40px 12px;">
+                <p class="tagline-italic">Your snack bag is empty. Add crispy roasted flavours to build your box!</p>
+                <a href="#/flavours" class="btn btn-primary btn-sm" id="cart-browse-btn">Browse Flavours</a>
+              </div>
+            ` : `
+              <div class="grid" style="gap:10px;">
+                ${cart.map(function (it) {
+                  return `
+                    <div class="card" style="padding:12px;">
+                      <div class="flex justify-between items-center gap-sm">
+                        <div>
+                          <strong>${U.escapeHtml(it.name_en)}</strong>
+                          <div style="font-size:0.78rem; color:var(--text-muted);">${U.escapeHtml(it.pack_size_g)}g · ${U.formatInr(it.mrp_inr)} / pack</div>
+                        </div>
+                        <div class="qty-stepper">
+                          <button type="button" class="js-cart-dec" data-sku="${U.escapeHtml(it.sku_id)}" aria-label="Decrease quantity">−</button>
+                          <span>${U.escapeHtml(it.qty_packs)}</span>
+                          <button type="button" class="js-cart-inc" data-sku="${U.escapeHtml(it.sku_id)}" aria-label="Increase quantity">+</button>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <form id="cart-checkout-form" class="form-grid mt-lg">
+                <h4 style="margin:0;">Delivery Details</h4>
+                <div class="field">
+                  <label for="chk-name">Your Name *</label>
+                  <input id="chk-name" required minlength="2" placeholder="e.g., Ananya Chatterjee" />
+                </div>
+                <div class="field">
+                  <label for="chk-phone">WhatsApp / Mobile *</label>
+                  <input id="chk-phone" required minlength="10" placeholder="10-digit number" />
+                </div>
+                <div class="field">
+                  <label for="chk-area">Kolkata Delivery Locality *</label>
+                  <input id="chk-area" required placeholder="e.g., Salt Lake / Ballygunge / Behala" />
+                </div>
+                <div class="field">
+                  <label for="chk-notes">Order Note (Optional)</label>
+                  <input id="chk-notes" placeholder="Preferred delivery slot or society gate" />
+                </div>
+                <button type="submit" class="btn btn-primary" id="chk-submit-btn">Confirm &amp; Open WhatsApp (${U.formatInr(grandTotal)})</button>
+              </form>
+            `}
+          </div>
+          ${cart.length > 0 ? `
+            <div class="cart-drawer-footer flex justify-between items-center">
+              <div>
+                <div style="font-size:0.78rem; color:var(--text-muted);">Order Total (Incl. all taxes)</div>
+                <strong class="tabular" style="font-size:1.25rem; color:var(--brand-black);">${U.formatInr(grandTotal)}</strong>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="cart-clear-btn">Clear Bag</button>
+            </div>
+          ` : ''}
         </div>
-        <div style="text-align:right;">
-          <div style="font-weight:800; color:var(--brand-forest);">${U.formatInr(sku.mrp_inr)}</div>
-          <div style="font-size:0.75rem; color:var(--text-muted);">${U.escapeHtml(sku.pack_size_g)}g pack</div>
-        </div>
-      </div>
-      <form id="public-order-form" class="form-grid">
+      `;
+
+      document.getElementById('cart-close-btn').onclick = closeCartDrawer;
+      const browseBtn = document.getElementById('cart-browse-btn');
+      if (browseBtn) browseBtn.onclick = closeCartDrawer;
+
+      const clearBtn = document.getElementById('cart-clear-btn');
+      if (clearBtn) {
+        clearBtn.onclick = function () {
+          writeCart([]);
+          renderDrawer();
+        };
+      }
+
+      root.querySelectorAll('.js-cart-dec').forEach(function (b) {
+        b.onclick = function () {
+          const skuId = b.getAttribute('data-sku');
+          const c = readCart();
+          const idx = c.findIndex(function (x) { return x.sku_id === skuId; });
+          if (idx !== -1) {
+            c[idx].qty_packs -= 1;
+            if (c[idx].qty_packs <= 0) c.splice(idx, 1);
+            writeCart(c);
+            renderDrawer();
+          }
+        };
+      });
+
+      root.querySelectorAll('.js-cart-inc').forEach(function (b) {
+        b.onclick = function () {
+          const skuId = b.getAttribute('data-sku');
+          const c = readCart();
+          const item = c.find(function (x) { return x.sku_id === skuId; });
+          if (item) {
+            item.qty_packs += 1;
+            writeCart(c);
+            renderDrawer();
+          }
+        };
+      });
+
+      const form = document.getElementById('cart-checkout-form');
+      if (form) {
+        form.onsubmit = async function (e) {
+          e.preventDefault();
+          const btn = document.getElementById('chk-submit-btn');
+          btn.disabled = true;
+          btn.textContent = 'Placing Order...';
+
+          const payload = {
+            customer_name: document.getElementById('chk-name').value.trim(),
+            customer_phone: document.getElementById('chk-phone').value.trim(),
+            delivery_area: document.getElementById('chk-area').value.trim(),
+            notes: document.getElementById('chk-notes').value.trim(),
+            channel: 'WHATSAPP',
+            ref_code: refParam,
+            items: cart.map(function (c) { return { sku_id: c.sku_id, qty_packs: c.qty_packs }; })
+          };
+
+          try {
+            const res = await App.API.callApi('submitPublicOrderIntent', payload);
+            const targetWa = res.whatsappNumber || waNumber;
+            const msg = [
+              'Namaskar Muri Magic!',
+              'Order Ref: ' + res.orderRef,
+              'Items:\n- ' + (res.lineSummaries || []).join('\n- '),
+              'Total MRP: ₹' + res.grandTotalInr,
+              'Name: ' + payload.customer_name,
+              'Area: ' + payload.delivery_area
+            ].join('\n');
+            const waHref = U.buildWhatsAppLink(targetWa, msg);
+
+            writeCart([]);
+            root.querySelector('.cart-drawer-body').innerHTML = `
+              <div style="text-align:center; padding: 24px 8px;">
+                <span class="badge badge-success mb-sm">Order Confirmed: ${U.escapeHtml(res.orderRef)}</span>
+                <h3>Ready to Send on WhatsApp</h3>
+                <p class="tagline-italic">Your multi-pack snack order is saved. Tap below to send your pre-filled WhatsApp confirmation.</p>
+                <a class="btn btn-primary mt-md" href="${U.escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer">Send Order on WhatsApp</a>
+              </div>
+            `;
+            const ftr = root.querySelector('.cart-drawer-footer');
+            if (ftr) ftr.remove();
+            U.toast('Order ' + res.orderRef + ' recorded!', 'info');
+          } catch (err) {
+            U.toast(err.message, 'error');
+            btn.disabled = false;
+            btn.textContent = 'Confirm & Open WhatsApp (' + U.formatInr(grandTotal) + ')';
+          }
+        };
+      }
+    }
+
+    root.classList.remove('hidden');
+    root.onclick = function (e) {
+      if (e.target === root) closeCartDrawer();
+    };
+    renderDrawer();
+  }
+
+  function closeCartDrawer() {
+    const root = document.getElementById('cart-root');
+    if (root) root.classList.add('hidden');
+  }
+
+  function openPartyBulkModal(settings) {
+    U.openModal('Book an Office / Society Snack Box', `
+      <p class="tagline-italic" style="margin-top:0;">Hosting a society evening, tea break, or celebration in Kolkata? Order 15+ assorted packs cleanly.</p>
+      <form id="party-bulk-form" class="form-grid">
         <div class="form-grid form-grid-2">
-          <div class="field">
-            <label for="ord-name">Your Name *</label>
-            <input id="ord-name" required minlength="2" placeholder="e.g., Ananya Chatterjee" />
-          </div>
-          <div class="field">
-            <label for="ord-phone">WhatsApp / Mobile Number *</label>
-            <input id="ord-phone" required minlength="10" maxlength="15" placeholder="10-digit mobile number" />
-          </div>
+          <div class="field"><label for="pbk-type">Occasion / Type</label><select id="pbk-type"><option value="SOCIETY">Housing Society Group Order</option><option value="PANTRY">Office Chai-Break Pantry</option></select></div>
+          <div class="field"><label for="pbk-qty">Total Packs Needed *</label><input id="pbk-qty" type="number" min="10" value="25" required /></div>
         </div>
         <div class="form-grid form-grid-2">
-          <div class="field">
-            <label for="ord-qty">Number of Packs *</label>
-            <input id="ord-qty" type="number" min="1" max="200" value="4" required />
-          </div>
-          <div class="field">
-            <label for="ord-area">Kolkata Area / Locality *</label>
-            <input id="ord-area" required placeholder="e.g., Salt Lake / Ballygunge" />
-          </div>
+          <div class="field"><label for="pbk-name">Your Name *</label><input id="pbk-name" required /></div>
+          <div class="field"><label for="pbk-phone">WhatsApp Mobile *</label><input id="pbk-phone" required minlength="10" /></div>
         </div>
-        <div class="field">
-          <label for="ord-notes">Delivery Note (Optional)</label>
-          <input id="ord-notes" placeholder="Preferred delivery time or society gate note" />
-        </div>
-        <div id="ord-total-box" style="padding:10px 12px; background:var(--brand-forest-soft); border-radius:8px; font-weight:700; color:var(--brand-forest);">
-          Order Total (MRP): ${U.formatInr(Number(sku.mrp_inr || 0) * 4)}
-        </div>
-        <button type="submit" class="btn btn-primary" id="ord-submit-btn">Place Order &amp; Open WhatsApp</button>
+        <div class="field"><label for="pbk-area">Kolkata Building / Office Address *</label><input id="pbk-area" required /></div>
+        <button type="submit" class="btn btn-primary" id="pbk-btn">Send Bulk Request</button>
       </form>
     `, function () {
-      const qtyInput = document.getElementById('ord-qty');
-      const totalBox = document.getElementById('ord-total-box');
-      qtyInput.oninput = function () {
-        const q = Math.max(1, Number(qtyInput.value || 1));
-        totalBox.textContent = 'Order Total (MRP): ' + U.formatInr(q * Number(sku.mrp_inr || 0));
-      };
-
-      document.getElementById('public-order-form').onsubmit = async function (e) {
+      document.getElementById('party-bulk-form').onsubmit = async function (e) {
         e.preventDefault();
-        const btn = document.getElementById('ord-submit-btn');
+        const skus = (latestCatalogCache && latestCatalogCache.activeSkus) || [];
+        if (skus.length === 0) return U.toast('Catalogue not loaded yet.', 'warning');
+        const qty = Math.max(10, Number(document.getElementById('pbk-qty').value || 25));
+        const btn = document.getElementById('pbk-btn');
         btn.disabled = true;
-        btn.textContent = 'Recording Order...';
-
-        const payload = {
-          sku_id: sku.sku_id,
-          customer_name: document.getElementById('ord-name').value.trim(),
-          customer_phone: document.getElementById('ord-phone').value.trim(),
-          qty_packs: Number(qtyInput.value || 1),
-          delivery_area: document.getElementById('ord-area').value.trim(),
-          notes: document.getElementById('ord-notes').value.trim(),
-          channel: 'WHATSAPP',
-          ref_code: refParam
-        };
-
         try {
-          const res = await App.API.callApi('submitPublicOrderIntent', payload);
-          const targetWa = res.whatsappNumber || waNumber;
-          const msg = [
-            'Namaskar Muri Magic!',
-            'Order Ref: ' + res.order.order_id,
-            'Flavour: ' + sku.name_en + ' (' + sku.pack_size_g + 'g)',
-            'Qty: ' + res.order.qty_packs + ' packs',
-            'Total MRP: ₹' + res.order.total_inr,
-            'Name: ' + payload.customer_name,
-            'Area: ' + payload.delivery_area
-          ].join('\n');
-          const waHref = U.buildWhatsAppLink(targetWa, msg);
-
+          const res = await App.API.callApi('submitPublicOrderIntent', {
+            customer_name: document.getElementById('pbk-name').value.trim(),
+            customer_phone: document.getElementById('pbk-phone').value.trim(),
+            delivery_area: document.getElementById('pbk-area').value.trim(),
+            channel: document.getElementById('pbk-type').value,
+            notes: 'Bulk Assorted Party/Pantry Box Request (' + qty + ' packs)',
+            items: [{ sku_id: skus[0].sku_id, qty_packs: qty }]
+          });
+          const waHref = U.buildWhatsAppLink(res.whatsappNumber || (settings && settings.whatsappNumber), 'Bulk Muri Magic Box Ref: ' + res.orderRef + ' (' + qty + ' packs)');
           document.getElementById('modal-body').innerHTML = `
-            <div style="text-align:center; padding: 12px 0;">
-              <div class="badge badge-success mb-sm">Order Recorded: ${U.escapeHtml(res.order.order_id)}</div>
-              <h3>Tap below to confirm on WhatsApp</h3>
-              <p class="tagline-italic">No paid WhatsApp bot needed — your order details are pre-filled cleanly.</p>
-              <a class="btn btn-primary mt-md" href="${U.escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer">Send Order on WhatsApp</a>
+            <div style="text-align:center;">
+              <span class="badge badge-success mb-sm">Request Logged: ${U.escapeHtml(res.orderRef)}</span>
+              <p>Tap below to chat on WhatsApp and customise your flavour mix.</p>
+              <a class="btn btn-primary" href="${U.escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer">Confirm Mix on WhatsApp</a>
             </div>
           `;
-          U.toast('Order ' + res.order.order_id + ' logged!', 'info');
         } catch (err) {
           U.toast(err.message, 'error');
           btn.disabled = false;
-          btn.textContent = 'Place Order & Open WhatsApp';
         }
       };
     });
   }
 
-  function renderProductCard(sku, settings) {
+  function renderProductCard(sku) {
     const stockBadge = sku.available_packs > 0
-      ? `<span class="badge badge-success">${U.escapeHtml(sku.available_packs)} fresh packs ready</span>`
-      : `<span class="badge badge-gold">Fresh Batch on Request</span>`;
+      ? `<span class="badge badge-success">In Stock (${U.escapeHtml(sku.available_packs)} ready)</span>`
+      : `<span class="badge badge-gold">Roasted Fresh to Order</span>`;
 
-    const shareMsg = `Try Muri Magic "${sku.name_en}" (${sku.pack_size_g}g @ ₹${sku.mrp_inr}) — Crunch Light, Snack Bright! ${window.location.href.split('#')[0]}#/flavour/${sku.sku_id}`;
+    const shareUrl = window.location.href.split('#')[0] + '#/flavour/' + encodeURIComponent(sku.sku_id);
+    const shareMsg = `Craving crispy snacks? Try Muri Magic ${sku.name_en} (${sku.pack_size_g}g @ ₹${sku.mrp_inr})! ${shareUrl}`;
     const shareHref = U.buildWhatsAppLink('', shareMsg);
 
     return `
       <article class="product-card" data-sku="${U.escapeHtml(sku.sku_id)}">
         <div>
-          <div class="pouch-stage">
-            <span class="weight-badge">${U.escapeHtml(sku.pack_size_g)}g</span>
-            <span class="price-badge">${U.formatInr(sku.mrp_inr)}</span>
-            ${App.ILLUSTRATIONS.pouchCardSvg(sku.shelf_type)}
-          </div>
+          <a href="#/flavour/${U.escapeHtml(sku.sku_id)}" style="text-decoration:none;">
+            ${U.renderProductMediaHtml(sku)}
+          </a>
           <div class="flex items-center justify-between gap-xs mb-sm">
             ${stockBadge}
-            <span style="font-size:0.74rem; color:var(--text-muted);">${U.escapeHtml(sku.shelf_life_days)}d Best-Before</span>
+            <span class="badge badge-rose">${U.escapeHtml(sku.spice_level || 'CRISPY')}</span>
           </div>
-          <h3 style="margin-bottom:2px;">${U.escapeHtml(sku.name_en)}</h3>
+          <h3 style="margin-bottom:2px;">
+            <a href="#/flavour/${U.escapeHtml(sku.sku_id)}" style="color:var(--brand-black);">${U.escapeHtml(sku.name_en)}</a>
+          </h3>
           <div class="bn-text title-gold" style="font-size:0.95rem; margin-bottom:6px;">${U.escapeHtml(sku.name_bn || '')}</div>
-          <p style="font-size:0.88rem; color:var(--text-muted); margin-top:0;">${U.escapeHtml(sku.description_en || '')}</p>
+          <p style="font-size:0.86rem; color:var(--text-muted); margin-top:0;">${U.escapeHtml(sku.description_en || '')}</p>
         </div>
         <div class="flex flex-wrap gap-xs mt-md">
-          <button type="button" class="btn btn-primary btn-sm js-order-sku" data-sku="${U.escapeHtml(sku.sku_id)}" style="flex:1;">Order Pack</button>
+          <button type="button" class="btn btn-primary btn-sm js-add-cart" data-sku="${U.escapeHtml(sku.sku_id)}" style="flex:1;">+ Add to Bag</button>
           <a class="btn btn-outline btn-sm" href="#/flavour/${U.escapeHtml(sku.sku_id)}">Details</a>
-          <a class="btn btn-rose btn-sm" href="${U.escapeHtml(shareHref)}" target="_blank" rel="noopener noreferrer" aria-label="Share ${U.escapeHtml(sku.name_en)} on WhatsApp">Share</a>
+          <a class="btn btn-dark btn-sm" href="${U.escapeHtml(shareHref)}" target="_blank" rel="noopener noreferrer" aria-label="Share ${U.escapeHtml(sku.name_en)} on WhatsApp">
+            ${App.ICONS.whatsapp()}
+          </a>
         </div>
       </article>
     `;
   }
 
-  function wireCatalogEvents(skus, settings) {
+  function wireCatalogEvents(skus) {
     const map = {};
     (skus || []).forEach(function (s) { map[s.sku_id] = s; });
-    document.querySelectorAll('.js-order-sku').forEach(function (btn) {
+    document.querySelectorAll('.js-add-cart').forEach(function (btn) {
       btn.onclick = function () {
         const sku = map[btn.getAttribute('data-sku')];
-        if (sku) openDirectOrderModal(sku, settings);
+        if (sku) addToCart(sku, 1);
       };
     });
-  }
-
-  async function renderBackendNoticeBanner() {
-    if (!App.CONFIG.isGasConfigured()) {
-      return `
-        <div class="container mt-md">
-          <div class="card-rose-frame flex items-center justify-between flex-wrap gap-md" style="padding:14px 20px;">
-            <div>
-              <strong style="color:var(--brand-forest);">Backend Connection Needed:</strong>
-              <span style="color:var(--text-secondary); font-size:0.9rem;">Connect your deployed Google Apps Script URL to load live flavours, batch verification, and MuriOps ERP.</span>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-connect-gas">Connect Google Backend</button>
-          </div>
-        </div>
-      `;
-    }
-    return '';
   }
 
   async function renderHome(root, appState) {
@@ -184,58 +361,72 @@ window.MuriApp = window.MuriApp || {};
     let catalog = null;
     let connectError = '';
 
+    // Capture referral code if visitor arrived via ?ref=...
+    const hashQuery = window.location.hash.split('?')[1] || window.location.search.slice(1);
+    const refFromUrl = new URLSearchParams(hashQuery).get('ref');
+    if (refFromUrl) {
+      localStorage.setItem('muri_ref_attribution', refFromUrl.trim());
+    }
+
     if (App.CONFIG.isGasConfigured()) {
       try {
         catalog = await App.API.callApi('getPublicCatalog', {}, { cacheKey: 'public_catalog' });
+        latestCatalogCache = catalog;
       } catch (err) {
         connectError = err.message;
       }
     }
 
     const activeSkus = (catalog && catalog.activeSkus) || [];
+    const pollFlavours = (catalog && catalog.upcomingPollFlavours) || [];
     const settings = (catalog && catalog.settings) || {};
     const reviews = (catalog && catalog.approvedReviews) || [];
     const needsSetup = appState && appState.ping && appState.ping.needsInitialSetup;
-    const noticeBanner = await renderBackendNoticeBanner();
+    const fssaiFormatted = U.formatFssaiLabel(settings.fssaiNumber);
 
     root.innerHTML = `
-      ${noticeBanner}
+      ${!App.CONFIG.isGasConfigured() ? `
+        <div class="container mt-md">
+          <div class="card-rose-frame flex items-center justify-between flex-wrap gap-md" style="padding:14px 20px;">
+            <div>
+              <strong>Storefront Connection Needed:</strong>
+              <span style="color:var(--text-secondary); font-size:0.9rem;">Connect your Google Apps Script URL to load live flavours and orders.</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-connect-gas">Connect Backend</button>
+          </div>
+        </div>
+      ` : ''}
+
       ${needsSetup ? `
         <div class="container mt-md">
-          <div class="card" style="background:var(--brand-gold-soft); border-color:var(--brand-gold);">
+          <div class="card" style="background:var(--brand-yellow-soft); border-color:var(--brand-black);">
             <div class="flex items-center justify-between flex-wrap gap-md">
-              <div>
-                <strong style="color:var(--brand-forest);">First-Time Setup Ready:</strong>
-                <span>Create your Founder Admin account to initialise MuriOps ERP and your 54-SKU sheet.</span>
-              </div>
-              <a href="#/login?tab=setup" class="btn btn-gold btn-sm">Initialise Founder Account</a>
+              <div><strong>First-Time Admin Setup Ready:</strong> Initialise your Muri Magic account.</div>
+              <a href="#/login?tab=setup" class="btn btn-gold btn-sm">Initialise Account</a>
             </div>
           </div>
         </div>
       ` : ''}
 
-      <!-- HERO SECTION -->
-      <section class="hero-section">
+      <!-- B2C SNACK HERO BANNER (Yellow / Black / Red) -->
+      <section class="hero-snack-wrap">
         <div class="container hero-grid">
           <div>
-            <span class="eyebrow">Kolkata Artisanal Roasted Snacks</span>
-            <h1 class="hero-title">MURI MAGIC</h1>
-            <div class="hero-subtitle-gold">Hand-Roasted 1 kg Small-Batch Puffed Rice Snacks</div>
-            <p class="tagline-italic" style="font-size:1.1rem; margin-bottom:12px;">"Crunch Light, Snack Bright"</p>
+            <span class="eyebrow">Kolkata's Fresh Roasted Crunch</span>
+            <h1 class="hero-title">Crunch Light.<br/><span>Snack Bright.</span></h1>
+            <div class="hero-subtitle-gold">Crispy, Slow-Roasted Kolkata Muri Flavours — Never Deep-Fried</div>
             <p class="hero-lead">
-              Light, crisp, hygienically sealed in transparent stand-up pouches with bilingual English &amp; Bengali labels.
-              Every batch is weighed in grams, cooled for a full 45 minutes before sealing, and batch-coded for freshness.
+              Light, bold, and hygienically sealed in air-tight pouches. From tangy Gondhoraj Lime to winter-style Nolen Gur, enjoy authentic Bengal snacking in ₹10–₹25 pocket packs.
             </p>
             <div class="flex flex-wrap gap-sm">
-              <a href="#/flavours" class="btn btn-primary">Explore Launch Flavours</a>
-              <a href="#/kirana-partners" class="btn btn-rose">Kirana Partner (32% Margin)</a>
-              <a href="#/about" class="btn btn-outline">Verify Pouch Batch ID</a>
+              <a href="#/flavours" class="btn btn-primary">Shop All Flavours</a>
+              <button type="button" class="btn btn-gold" id="hero-combo-btn">Build Trial Combo Box</button>
             </div>
             <div class="hero-trust-strip">
-              <span class="trust-chip">1 kg Precision Batches</span>
-              <span class="trust-chip">45-Min Cooling Gate</span>
-              <span class="trust-chip">${U.escapeHtml(settings.fssaiNumber || 'FSSAI Basic Reg')}</span>
-              <span class="trust-chip">20g–30g Packs · ₹10–₹25</span>
+              <span class="trust-chip">Slow-Roasted · Zero Deep Frying</span>
+              <span class="trust-chip">Air-Tight Freshness Seal</span>
+              <span class="trust-chip">${U.escapeHtml(fssaiFormatted)}</span>
+              <span class="trust-chip">Fast Kolkata Delivery</span>
             </div>
           </div>
           <div>
@@ -244,61 +435,81 @@ window.MuriApp = window.MuriApp || {};
         </div>
       </section>
 
-      <!-- LAUNCH FLAVOURS -->
-      <section class="container mb-lg">
+      <!-- B2C SIGNATURE FLAVOURS -->
+      <section class="container py-xl">
         <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
           <div>
-            <div class="eyebrow">4-SKU Controlled Launch</div>
-            <h2>Active Launch Flavours</h2>
-            <p class="tagline-italic" style="margin:0;">
-              Validated from our ${U.escapeHtml((catalog && catalog.totalModeledSkus) || 54)}-flavour roadmap (${U.escapeHtml((catalog && catalog.pipelineSkuCount) || 50)} recipes in pipeline).
-            </p>
+            <div class="eyebrow">Most Loved Snacks</div>
+            <h2>Signature Roasted Flavours</h2>
+            <p class="tagline-italic" style="margin:0;">Tap "+ Add to Bag" to mix flavours and check out on WhatsApp in seconds.</p>
           </div>
-          <a href="#/flavours" class="btn btn-outline btn-sm">View Full Catalogue</a>
+          <a href="#/flavours" class="btn btn-outline btn-sm">View Full Menu</a>
         </div>
-        ${connectError ? U.emptyState('Could Not Load Live Catalogue', connectError, '<button type="button" class="btn btn-primary btn-sm" id="retry-cat-btn">Retry</button>') :
+        ${connectError ? U.emptyState('Could Not Load Live Menu', connectError, '<button type="button" class="btn btn-primary btn-sm" id="retry-cat-btn">Retry</button>') :
           activeSkus.length > 0
-            ? `<div class="grid grid-4">${activeSkus.map(function (s) { return renderProductCard(s, settings); }).join('')}</div>`
-            : U.emptyState(
-                'Connect Backend or Activate Launch SKUs',
-                'Once connected to your Google Sheet, your 4 active launch flavours will appear here automatically with live FIFO availability.',
-                '<a href="#/login" class="btn btn-primary btn-sm">Sign In / Setup</a>'
-              )
+            ? `<div class="grid grid-4">${activeSkus.map(renderProductCard).join('')}</div>`
+            : U.emptyState('Store Menu Loading', 'Connect your backend to load Muri Magic flavours.', '')
         }
       </section>
 
-      <!-- HOW OUR 1 KG KITCHEN WORKS -->
-      <section class="container mt-lg mb-lg">
+      <!-- CONSUMER FRESHNESS PROMISE (Zero ERP Jargon) -->
+      <section class="container mb-lg">
         <div class="card-rose-frame">
-          <div class="eyebrow">Hygiene &amp; Freshness Standard</div>
-          <h2>How Every Muri Magic Batch Is Made</h2>
-          <p class="tagline-italic mb-md">Zero warm-sealing shortcuts. Any pack sealed under 45 minutes cooling is automatically rejected in MuriOps.</p>
-          ${App.ILLUSTRATIONS.kitchenWorkflowSvg()}
-          <div class="grid grid-3 mt-md">
-            <div class="card">
-              <h4 class="title-gold">45–60 Day Honest Shelf Life</h4>
-              <p style="font-size:0.88rem; color:var(--text-muted); margin:0;">60 days for dry salty flavours, 45 days for jaggery blends, and 25 days for delicate aromas like Gondhoraj Lime.</p>
+          <div class="eyebrow">Why Snackers Switch to Muri Magic</div>
+          <h2>Light on Stomach. Big on Crunch.</h2>
+          <p class="tagline-italic mb-md">Every pouch is roasted light, sealed cool for lasting crispness, and crafted in Kolkata.</p>
+          ${App.ILLUSTRATIONS.freshnessPromiseSvg()}
+        </div>
+      </section>
+
+      <!-- VIRAL GROWTH SECTION: REFERRAL GENERATOR & OFFICE/SOCIETY BOX -->
+      <section class="container mt-lg mb-lg">
+        <div class="grid grid-2">
+          <div class="card" style="background:var(--brand-yellow-soft); border:2px solid var(--brand-black);">
+            <div class="eyebrow">Share &amp; Earn Crunch</div>
+            <h3>Refer Friends, Get Rewarded</h3>
+            <p style="font-size:0.9rem; color:var(--text-secondary);">Create your personal Muri Magic share link and send it on WhatsApp or Instagram. Orders placed via your link are tracked automatically!</p>
+            <div class="flex gap-sm flex-wrap mt-sm">
+              <input id="ref-code-input" placeholder="Enter your name or mobile (e.g., RIYA25)" style="flex:1; min-height:44px; padding:0 12px; border:1.5px solid #111; border-radius:10px;" />
+              <button type="button" class="btn btn-dark btn-sm" id="btn-gen-ref">Create Share Link</button>
             </div>
-            <div class="card">
-              <h4 class="title-gold">Strict First-In, First-Out</h4>
-              <p style="font-size:0.88rem; color:var(--text-muted); margin:0;">Older released batches always ship first, and expired stock is automatically quarantined.</p>
-            </div>
-            <div class="card">
-              <h4 class="title-gold">Bilingual Batch Traceability</h4>
-              <p style="font-size:0.88rem; color:var(--text-muted); margin:0;">Scan the QR code on any pouch to verify Manufacturing Date, Best-Before Date, and share feedback.</p>
+            <div id="ref-link-output" class="mt-md"></div>
+          </div>
+
+          <div class="card" style="background:var(--brand-black); color:#FFFFFF;">
+            <span class="eyebrow">Office Chai-Break &amp; Society Parties</span>
+            <h3 style="color:#FFC700;">Ordering for a Group or Event?</h3>
+            <p style="font-size:0.9rem; color:#E4E4E7;">Get a mixed 25-pack Muri Magic Party Box for your Kolkata office team, college fest, or housing society evening.</p>
+            <div class="flex flex-wrap gap-sm mt-md">
+              <button type="button" class="btn btn-primary" id="btn-party-box">Book Party / Office Box</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- GENUINE VERIFIED REVIEWS (NEVER FABRICATED) -->
+      ${pollFlavours.length > 0 ? `
+        <section class="container mt-lg mb-lg">
+          <div class="card">
+            <div class="eyebrow">Community Co-Creation</div>
+            <h3>Vote for Our Next Launch Flavour</h3>
+            <p class="tagline-italic">Tell us which flavour should hit Kolkata shelves next!</p>
+            <div class="flex flex-wrap gap-sm mt-sm">
+              ${pollFlavours.map(function (pf) {
+                return `<button type="button" class="btn btn-outline btn-sm js-poll-vote" data-sku="${U.escapeHtml(pf.sku_id)}" data-name="${U.escapeHtml(pf.name_en)}">Vote: ${U.escapeHtml(pf.name_en)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        </section>
+      ` : ''}
+
+      <!-- VERIFIED CUSTOMER REVIEWS -->
       <section class="container mt-lg mb-lg">
         <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
           <div>
-            <div class="eyebrow">Real Customer Feedback</div>
-            <h2>Verified Pouch Reviews</h2>
+            <div class="eyebrow">Real Crunch Lovers</div>
+            <h2>Customer Reviews</h2>
           </div>
-          <a href="#/portal" class="btn btn-outline btn-sm">Rate Your Pouch Batch</a>
+          <a href="#/portal" class="btn btn-outline btn-sm">Review Your Pack</a>
         </div>
         ${reviews.length > 0
           ? `<div class="grid grid-3">
@@ -306,53 +517,40 @@ window.MuriApp = window.MuriApp || {};
                 return `
                   <div class="card">
                     <div class="flex justify-between items-center mb-sm">
-                      <strong style="color:var(--brand-forest);">${U.escapeHtml(r.reviewer_name)}</strong>
+                      <strong>${U.escapeHtml(r.reviewer_name)}</strong>
                       <span class="badge badge-gold">${'★'.repeat(r.rating_1_to_5)} (${r.rating_1_to_5}/5)</span>
                     </div>
-                    <p style="font-size:0.9rem; color:var(--text-secondary); margin:0 0 8px;">"${U.escapeHtml(r.comment || 'Crisp and fresh!')}"</p>
+                    <p style="font-size:0.9rem; color:var(--text-secondary); margin:0 0 8px;">"${U.escapeHtml(r.comment || 'Crisp and delicious!')}"</p>
                     <div style="font-size:0.76rem; color:var(--text-muted);">
-                      ${r.verified_batch ? '<span class="badge badge-success">Verified Batch</span>' : ''} · ${U.formatShortDate(r.date)}
+                      ${r.verified_batch ? '<span class="badge badge-success">Verified Pack</span> · ' : ''}${U.formatShortDate(r.date)}
                     </div>
                   </div>
                 `;
               }).join('')}
             </div>`
-          : `<div class="card" style="border-style:dashed; border-color:var(--border-rose);">
-              <p class="tagline-italic" style="margin:0;">
-                <strong>Placeholder for Verified Feedback:</strong> We never publish fabricated reviews. Genuine ratings submitted via pouch QR codes appear here once approved by Muri Magic Foods.
-              </p>
+          : `<div class="card" style="border-style:dashed;">
+              <p class="tagline-italic" style="margin:0;">Be the first to review your pouch! Scan your pack QR code or tap "Review Your Pack" above.</p>
             </div>`
         }
       </section>
 
-      <!-- FAQS & CONVERSION CTA -->
+      <!-- B2C FAQS -->
       <section class="container mt-lg">
-        <div class="grid grid-2">
-          <div class="card">
-            <div class="eyebrow">Frequently Asked Questions</div>
-            <h3>Quick Answers</h3>
-            <details class="mb-sm" open>
-              <summary style="font-weight:700; cursor:pointer; color:var(--brand-forest);">How do I order packs directly?</summary>
-              <p style="font-size:0.88rem; color:var(--text-muted);">Click "Order Pack" on any active flavour to generate an instant WhatsApp order message at MRP (₹10–₹25).</p>
-            </details>
-            <details class="mb-sm">
-              <summary style="font-weight:700; cursor:pointer; color:var(--brand-forest);">How does Kirana shop consignment work?</summary>
-              <p style="font-size:0.88rem; color:var(--text-muted);">Zero upfront risk. You earn a 32% retailer margin (68% MRP distributor price) and pay weekly only for sold packs.</p>
-            </details>
-            <details>
-              <summary style="font-weight:700; cursor:pointer; color:var(--brand-forest);">Are the pouches labelled in Bengali?</summary>
-              <p style="font-size:0.88rem; color:var(--text-muted);">Yes! Every stand-up pouch carries a printed English &amp; Bengali sticker label with Batch No., Mfg Date, and Best-Before Date.</p>
-            </details>
-          </div>
-          <div class="card-rose-frame flex" style="flex-direction:column; justify-content:center;">
-            <div class="eyebrow">Stock Muri Magic in Your Shop</div>
-            <h3>Kolkata Kirana Partners Wanted</h3>
-            <p style="color:var(--text-secondary);">Start with a small weekly test tray. Pay only for what sells, restocked every week by our Kolkata route team.</p>
-            <div class="flex flex-wrap gap-sm mt-sm">
-              <a href="#/kirana-partners" class="btn btn-primary">Apply as Kirana Partner</a>
-              <a href="#/contact" class="btn btn-outline">Contact Us</a>
-            </div>
-          </div>
+        <div class="card">
+          <div class="eyebrow">Frequently Asked Questions</div>
+          <h3>Everything About Our Snacks</h3>
+          <details class="mb-sm" open>
+            <summary style="font-weight:700; cursor:pointer;">Are Muri Magic snacks fried?</summary>
+            <p style="font-size:0.88rem; color:var(--text-muted);">No! Our puffed rice is slow-roasted for a light, airy crunch without heavy deep-frying oil.</p>
+          </details>
+          <details class="mb-sm">
+            <summary style="font-weight:700; cursor:pointer;">How do I order multiple flavours together?</summary>
+            <p style="font-size:0.88rem; color:var(--text-muted);">Tap "+ Add to Bag" on any flavour (or "Build Trial Combo Box"), then open your Snack Bag to confirm your order on WhatsApp in one tap.</p>
+          </details>
+          <details>
+            <summary style="font-weight:700; cursor:pointer;">How long do the packs stay fresh?</summary>
+            <p style="font-size:0.88rem; color:var(--text-muted);">Every pouch has a printed Best-Before date (25 to 60 days depending on flavour) and stays crisp in its air-tight pouch until opened.</p>
+          </details>
         </div>
       </section>
     `;
@@ -361,58 +559,103 @@ window.MuriApp = window.MuriApp || {};
     if (connBtn) connBtn.onclick = U.openBackendSetupModal;
     const retryBtn = document.getElementById('retry-cat-btn');
     if (retryBtn) retryBtn.onclick = function () { renderHome(root, appState); };
-    wireCatalogEvents(activeSkus, settings);
+    const comboBtn = document.getElementById('hero-combo-btn');
+    if (comboBtn) comboBtn.onclick = function () { addTrialComboToCart(activeSkus); };
+    const partyBtn = document.getElementById('btn-party-box');
+    if (partyBtn) partyBtn.onclick = function () { openPartyBulkModal(settings); };
+
+    const genRefBtn = document.getElementById('btn-gen-ref');
+    if (genRefBtn) {
+      genRefBtn.onclick = function () {
+        const raw = document.getElementById('ref-code-input').value.trim().replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
+        if (raw.length < 3) return U.toast('Enter at least 3 letters/numbers for your code.', 'warning');
+        const refUrl = window.location.href.split('#')[0] + '#/?ref=' + encodeURIComponent(raw);
+        const waShare = U.buildWhatsAppLink('', 'Try Muri Magic crispy Kolkata muri snacks (₹10–₹25)! Order with my link: ' + refUrl);
+        document.getElementById('ref-link-output').innerHTML = `
+          <div style="font-size:0.82rem; background:#FFFFFF; padding:10px; border-radius:8px; border:1px solid #D4D4D8; word-break:break-all;">
+            <strong>Your Link:</strong> ${U.escapeHtml(refUrl)}
+          </div>
+          <div class="flex gap-xs mt-sm flex-wrap">
+            <a class="btn btn-primary btn-sm" href="${U.escapeHtml(waShare)}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+            <button type="button" class="btn btn-outline btn-sm" id="copy-ref-url-btn">Copy Link</button>
+          </div>
+        `;
+        document.getElementById('copy-ref-url-btn').onclick = function () {
+          if (navigator.clipboard) navigator.clipboard.writeText(refUrl);
+          U.toast('Referral link copied!', 'info');
+        };
+      };
+    }
+
+    document.querySelectorAll('.js-poll-vote').forEach(function (btn) {
+      btn.onclick = async function () {
+        btn.disabled = true;
+        try {
+          await App.API.callApi('submitPublicFeedback', {
+            sku_id: btn.getAttribute('data-sku'),
+            rating_1_to_5: 5,
+            would_repeat: true,
+            reviewer_name: 'Flavour Voter',
+            comment: '[Next Flavour Vote] ' + btn.getAttribute('data-name')
+          });
+          U.toast('Vote counted for ' + btn.getAttribute('data-name') + '!', 'info');
+        } catch (err) {
+          U.toast(err.message, 'error');
+          btn.disabled = false;
+        }
+      };
+    });
+
+    wireCatalogEvents(activeSkus);
   }
 
   async function renderFlavours(root) {
     root.innerHTML = `<div class="container py-xl">${U.skeletonGrid(4)}</div>`;
-    let catalog = { activeSkus: [], settings: {}, pipelineSkuCount: 50, totalModeledSkus: 54 };
+    let catalog = { activeSkus: [], settings: {} };
     try {
       if (App.CONFIG.isGasConfigured()) {
         catalog = await App.API.callApi('getPublicCatalog', {}, { cacheKey: 'public_catalog' });
+        latestCatalogCache = catalog;
       }
     } catch (err) {
       U.toast(err.message, 'error');
     }
 
     const skus = catalog.activeSkus || [];
-    const settings = catalog.settings || {};
 
     root.innerHTML = `
       <div class="container py-xl">
         <div class="flex items-center justify-between flex-wrap gap-md mb-lg">
           <div>
-            <div class="eyebrow">Small-Batch Kolkata Snacks</div>
-            <h1>Launch Flavour Catalogue</h1>
-            <p class="tagline-italic" style="margin:0;">Showing ${skus.length} active validation flavours out of ${U.escapeHtml(catalog.totalModeledSkus || 54)} modeled recipes.</p>
+            <div class="eyebrow">Fresh Roasted Menu</div>
+            <h1>All Muri Magic Flavours</h1>
+            <p class="tagline-italic" style="margin:0;">Crispy pocket packs starting at ₹10. Mix and match in your snack bag.</p>
           </div>
           <div class="flex flex-wrap gap-xs" id="flavour-filters">
-            <button type="button" class="btn btn-primary btn-sm" data-filter="ALL">All</button>
-            <button type="button" class="btn btn-outline btn-sm" data-filter="DRY_SALTY">Dry Salty (60d)</button>
-            <button type="button" class="btn btn-outline btn-sm" data-filter="JAGGERY">Jaggery (45d)</button>
-            <button type="button" class="btn btn-outline btn-sm" data-filter="FRAGILE">Fragile Aroma (25d)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-filter="ALL">All Flavours</button>
+            <button type="button" class="btn btn-outline btn-sm" data-filter="DRY_SALTY">Spicy &amp; Salty</button>
+            <button type="button" class="btn btn-outline btn-sm" data-filter="JAGGERY">Sweet Jaggery</button>
+            <button type="button" class="btn btn-outline btn-sm" data-filter="FRAGILE">Zesty Lime</button>
           </div>
         </div>
         <div id="catalogue-grid" class="grid grid-4">
-          ${skus.length > 0 ? skus.map(function (s) { return renderProductCard(s, settings); }).join('') : U.emptyState('No Active SKUs Loaded', 'Connect the Google Apps Script backend to load live SKUs.', '')}
+          ${skus.length > 0 ? skus.map(renderProductCard).join('') : U.emptyState('No Flavours Loaded', 'Connect your Google Apps Script backend to load live snacks.', '')}
         </div>
       </div>
     `;
 
-    wireCatalogEvents(skus, settings);
+    wireCatalogEvents(skus);
     document.querySelectorAll('#flavour-filters button').forEach(function (btn) {
       btn.onclick = function () {
-        document.querySelectorAll('#flavour-filters button').forEach(function (b) {
-          b.className = 'btn btn-outline btn-sm';
-        });
+        document.querySelectorAll('#flavour-filters button').forEach(function (b) { b.className = 'btn btn-outline btn-sm'; });
         btn.className = 'btn btn-primary btn-sm';
         const f = btn.getAttribute('data-filter');
         const filtered = f === 'ALL' ? skus : skus.filter(function (s) { return s.shelf_type === f; });
         const grid = document.getElementById('catalogue-grid');
         grid.innerHTML = filtered.length > 0
-          ? filtered.map(function (s) { return renderProductCard(s, settings); }).join('')
-          : U.emptyState('No Flavours in This Category', 'Try selecting "All" to view active launch packs.', '');
-        wireCatalogEvents(filtered, settings);
+          ? filtered.map(renderProductCard).join('')
+          : U.emptyState('No Flavours in This Filter', 'Tap "All Flavours" to browse all available packs.', '');
+        wireCatalogEvents(filtered);
       };
     });
   }
@@ -422,65 +665,75 @@ window.MuriApp = window.MuriApp || {};
     let catalog = { activeSkus: [], settings: {}, approvedReviews: [] };
     try {
       catalog = await App.API.callApi('getPublicCatalog', {}, { cacheKey: 'public_catalog' });
+      latestCatalogCache = catalog;
     } catch (err) {
-      root.innerHTML = `<div class="container py-xl">${U.emptyState('Unable to Load Flavour', err.message, '<a href="#/flavours" class="btn btn-primary btn-sm">Back to Catalogue</a>')}</div>`;
+      root.innerHTML = `<div class="container py-xl">${U.emptyState('Unable to Load Flavour', err.message, '<a href="#/flavours" class="btn btn-primary btn-sm">Back to Menu</a>')}</div>`;
       return;
     }
 
     const sku = (catalog.activeSkus || []).find(function (s) { return s.sku_id === skuId; });
     if (!sku) {
-      root.innerHTML = `<div class="container py-xl">${U.emptyState('Flavour Not Found', 'This flavour may still be in our 54-SKU R&D pipeline.', '<a href="#/flavours" class="btn btn-primary btn-sm">Browse Active Flavours</a>')}</div>`;
+      root.innerHTML = `<div class="container py-xl">${U.emptyState('Flavour Not Found', 'This snack flavour is currently unavailable.', '<a href="#/flavours" class="btn btn-primary btn-sm">Browse Flavours</a>')}</div>`;
       return;
     }
 
     const skuReviews = (catalog.approvedReviews || []).filter(function (r) { return r.sku_id === sku.sku_id; });
-    const shareHref = U.buildWhatsAppLink('', 'Check out Muri Magic ' + sku.name_en + ' (' + sku.pack_size_g + 'g @ ₹' + sku.mrp_inr + ') ' + window.location.href);
+    const shareHref = U.buildWhatsAppLink('', 'Try Muri Magic ' + sku.name_en + ' (' + sku.pack_size_g + 'g @ ₹' + sku.mrp_inr + ') ' + window.location.href);
 
     root.innerHTML = `
       <div class="container py-xl">
         <a href="#/flavours" class="btn btn-outline btn-sm mb-md">← Back to Flavours</a>
         <div class="card-rose-frame grid grid-2" style="align-items:center;">
-          <div class="pouch-stage" style="min-height:260px; margin:0;">
-            <span class="weight-badge">${U.escapeHtml(sku.pack_size_g)}g Pouch</span>
-            <span class="price-badge">MRP ${U.formatInr(sku.mrp_inr)}</span>
-            ${App.ILLUSTRATIONS.pouchCardSvg(sku.shelf_type)}
+          <div>
+            ${U.renderProductMediaHtml(sku)}
+            ${sku.video_url ? `<div class="mt-md">${U.renderVideoPlayerHtml(sku.video_url)}</div>` : ''}
           </div>
           <div>
-            <div class="eyebrow">${U.escapeHtml(sku.series)} SERIES · ${U.escapeHtml(sku.sku_id)}</div>
+            <div class="flex gap-xs flex-wrap mb-sm">
+              <span class="eyebrow" style="margin:0;">${U.escapeHtml(sku.spice_level || 'CRISPY')}</span>
+              ${sku.avg_rating ? `<span class="badge badge-gold">★ ${sku.avg_rating} (${sku.review_count})</span>` : ''}
+            </div>
             <h1>${U.escapeHtml(sku.name_en)}</h1>
             <div class="bn-text title-gold" style="font-size:1.25rem; margin-bottom:10px;">${U.escapeHtml(sku.name_bn || '')}</div>
             <p style="color:var(--text-secondary);">${U.escapeHtml(sku.description_en || '')}</p>
             <div class="grid grid-2 mt-md mb-md" style="gap:10px;">
               <div class="card" style="padding:12px;">
-                <div class="kpi-label">Shelf Life</div>
-                <strong style="color:var(--brand-forest);">${U.escapeHtml(sku.shelf_life_days)} Days Best-Before</strong>
+                <div class="kpi-label">Pack &amp; Price</div>
+                <strong>${U.escapeHtml(sku.pack_size_g)}g · ${U.formatInr(sku.mrp_inr)}</strong>
               </div>
               <div class="card" style="padding:12px;">
-                <div class="kpi-label">Availability</div>
-                <strong style="color:var(--brand-forest);">${sku.available_packs > 0 ? U.escapeHtml(sku.available_packs) + ' Packs Ready' : 'Fresh Batch on Request'}</strong>
+                <div class="kpi-label">Best Before</div>
+                <strong>${U.escapeHtml(sku.shelf_life_days)} Days (Sealed)</strong>
               </div>
             </div>
-            <div class="flex flex-wrap gap-sm">
-              <button type="button" class="btn btn-primary" id="detail-order-btn">Order via WhatsApp</button>
-              <a class="btn btn-rose" href="${U.escapeHtml(shareHref)}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-              <a class="btn btn-outline" href="#/portal">Rate This Flavour</a>
+            <div class="flex flex-wrap items-center gap-sm">
+              <div class="field" style="width:90px;">
+                <input id="detail-qty" type="number" min="1" max="100" value="2" aria-label="Quantity" />
+              </div>
+              <button type="button" class="btn btn-primary" id="detail-add-cart-btn">+ Add to Bag</button>
+              <button type="button" class="btn btn-gold" id="detail-buy-now-btn">Checkout Now</button>
+              <a class="btn btn-dark btn-sm" href="${U.escapeHtml(shareHref)}" target="_blank" rel="noopener noreferrer">${App.ICONS.whatsapp()} Share</a>
             </div>
           </div>
         </div>
         <div class="mt-lg">
-          <h3>Customer Feedback for ${U.escapeHtml(sku.name_en)}</h3>
+          <h3>Verified Customer Reviews</h3>
           ${skuReviews.length > 0
             ? `<div class="grid grid-3 mt-sm">${skuReviews.map(function (r) {
                 return `<div class="card"><strong>${U.escapeHtml(r.reviewer_name)}</strong> · ${'★'.repeat(r.rating_1_to_5)}<p class="tagline-italic">${U.escapeHtml(r.comment)}</p></div>`;
               }).join('')}</div>`
-            : `<div class="card mt-sm"><p class="tagline-italic" style="margin:0;">No verified reviews published for this flavour yet.</p></div>`
+            : `<div class="card mt-sm"><p class="tagline-italic" style="margin:0;">No reviews published for this flavour yet. <a href="#/portal">Be the first to review!</a></p></div>`
           }
         </div>
       </div>
     `;
 
-    document.getElementById('detail-order-btn').onclick = function () {
-      openDirectOrderModal(sku, catalog.settings || {});
+    document.getElementById('detail-add-cart-btn').onclick = function () {
+      addToCart(sku, Number(document.getElementById('detail-qty').value || 1));
+    };
+    document.getElementById('detail-buy-now-btn').onclick = function () {
+      addToCart(sku, Number(document.getElementById('detail-qty').value || 1));
+      openCartDrawer(catalog.settings);
     };
   }
 
@@ -489,8 +742,8 @@ window.MuriApp = window.MuriApp || {};
       <div class="container py-xl">
         <div class="grid grid-2" style="align-items:start;">
           <div>
-            <div class="eyebrow">B2B Consignment Partnership</div>
-            <h1>Partner With Muri Magic — 32% Retailer Margin</h1>
+            <div class="eyebrow">B2B Wholesale &amp; Retail Consignment</div>
+            <h1>Stock Muri Magic in Your Shop — 32% Retailer Margin</h1>
             <p class="tagline-italic">Zero upfront inventory risk for Kolkata Kirana stores, tea stalls, and canteens.</p>
             <div class="grid mt-md">
               <div class="card">
@@ -511,28 +764,13 @@ window.MuriApp = window.MuriApp || {};
             <h3>Kirana Shop Onboarding Form</h3>
             <p class="tagline-italic" style="font-size:0.88rem;">Submit your shop details and our Kolkata route team will visit with sample pouches.</p>
             <form id="kirana-inquiry-form" class="form-grid mt-md">
-              <div class="field">
-                <label for="kp-shop">Shop / Store Name *</label>
-                <input id="kp-shop" required placeholder="e.g., Ma Kali Bhandar" />
-              </div>
-              <div class="field">
-                <label for="kp-contact">Owner / Contact Name *</label>
-                <input id="kp-contact" required placeholder="e.g., Subrata Dey" />
-              </div>
+              <div class="field"><label for="kp-shop">Shop / Store Name *</label><input id="kp-shop" required placeholder="e.g., Ma Kali Bhandar" /></div>
+              <div class="field"><label for="kp-contact">Owner / Contact Name *</label><input id="kp-contact" required placeholder="e.g., Subrata Dey" /></div>
               <div class="form-grid form-grid-2">
-                <div class="field">
-                  <label for="kp-phone">Mobile / WhatsApp *</label>
-                  <input id="kp-phone" required minlength="10" placeholder="10-digit number" />
-                </div>
-                <div class="field">
-                  <label for="kp-area">Kolkata Area / Locality *</label>
-                  <input id="kp-area" required placeholder="e.g., Behala / Dum Dum" />
-                </div>
+                <div class="field"><label for="kp-phone">Mobile / WhatsApp *</label><input id="kp-phone" required minlength="10" placeholder="10-digit number" /></div>
+                <div class="field"><label for="kp-area">Kolkata Area / Locality *</label><input id="kp-area" required placeholder="e.g., Behala / Dum Dum" /></div>
               </div>
-              <div class="field">
-                <label for="kp-notes">Notes (Optional)</label>
-                <textarea id="kp-notes" placeholder="Preferred visit day or pack sizes (₹10 / ₹15 / ₹20)"></textarea>
-              </div>
+              <div class="field"><label for="kp-notes">Notes (Optional)</label><textarea id="kp-notes" placeholder="Preferred visit day or pack sizes"></textarea></div>
               <button type="submit" class="btn btn-primary" id="kp-submit">Request Weekly Trial Stock</button>
             </form>
             <div id="kp-result" class="mt-md"></div>
@@ -571,24 +809,23 @@ window.MuriApp = window.MuriApp || {};
       <div class="container py-xl">
         <div class="grid grid-2" style="align-items:start;">
           <div class="card">
-            <div class="eyebrow">About Muri Magic Foods</div>
-            <h1>Kolkata Home-Kitchen Craft, Built With ERP Discipline</h1>
+            <div class="eyebrow">Our Story</div>
+            <h1>Kolkata Kitchen Craft, Fresh Every Day</h1>
             <p style="color:var(--text-secondary);">
-              Muri Magic began with a simple idea in Kolkata: everyday puffed rice snacks deserve restaurant-grade hygiene,
-              precise flavour consistency, and transparent batch traceability.
+              Muri Magic Foods brings authentic Bengal puffed-rice snacking into clean, air-tight stand-up pouches—slow-roasted light with natural spices and jaggery, never deep-fried.
             </p>
             <ul style="color:var(--text-secondary); padding-left:20px;">
-              <li><strong>1 kg Precision Batches:</strong> Every spice, jaggery, and oil is weighed in grams.</li>
-              <li><strong>45-Minute Cooling Standard:</strong> Packs are never sealed warm, preserving crunch naturally.</li>
-              <li><strong>FSSAI Basic Registration:</strong> 6-month supplier bill retention &amp; full batch recall traceability.</li>
+              <li><strong>Freshness First:</strong> Every pouch is cooled thoroughly before sealing so every bite stays crispy.</li>
+              <li><strong>Honest Ingredients:</strong> Real Gondhoraj lime zest, traditional Nolen Gur, and balanced Bengal spices.</li>
+              <li><strong>Quality Assured:</strong> Registered under FSSAI Basic Registration in Kolkata.</li>
             </ul>
           </div>
           <div class="card-rose-frame">
-            <div class="eyebrow">FSSAI Batch Freshness Verifier</div>
+            <div class="eyebrow">Freshness Guarantee</div>
             <h3>Verify Your Pouch Batch Number</h3>
-            <p class="tagline-italic" style="font-size:0.88rem;">Enter the Batch ID printed on your Muri Magic sticker label (e.g., MM-01-20260421-01).</p>
+            <p class="tagline-italic" style="font-size:0.88rem;">Enter the Batch ID printed on your sticker label to check Manufacturing &amp; Best-Before dates.</p>
             <form id="batch-lookup-form" class="flex gap-sm mt-md">
-              <input id="lookup-batch-id" class="field" style="flex:1; min-height:44px; padding:0 12px; border:1px solid #D5D0C5; border-radius:8px;" required placeholder="Enter Batch ID" />
+              <input id="lookup-batch-id" style="flex:1; min-height:44px; padding:0 12px; border:1.5px solid #D4D4D8; border-radius:10px;" required placeholder="Enter Batch ID" />
               <button type="submit" class="btn btn-primary">Verify</button>
             </form>
             <div id="batch-lookup-result" class="mt-md"></div>
@@ -609,7 +846,7 @@ window.MuriApp = window.MuriApp || {};
           return;
         }
         box.innerHTML = `
-          <div class="card" style="background:var(--brand-forest-soft);">
+          <div class="card" style="background:var(--brand-yellow-soft);">
             <div class="flex justify-between items-center mb-sm">
               <strong>${U.escapeHtml(res.name_en)}</strong>
               ${res.is_expired ? '<span class="badge badge-danger">EXPIRED</span>' : U.statusBadge(res.qc_decision)}
@@ -618,7 +855,6 @@ window.MuriApp = window.MuriApp || {};
               <div><strong>Batch ID:</strong> ${U.escapeHtml(res.batch_id)}</div>
               <div><strong>Manufactured:</strong> ${U.formatShortDate(res.mfg_date)}</div>
               <div><strong>Best Before:</strong> ${U.formatShortDate(res.best_before_date)}</div>
-              <div><strong>Cooling Verified:</strong> ${U.escapeHtml(res.cooling_minutes)} mins</div>
             </div>
           </div>
         `;
@@ -634,41 +870,33 @@ window.MuriApp = window.MuriApp || {};
     const session = App.API.getSession();
 
     let portalHtml = '';
-    if (session && (session.user.role === 'CUSTOMER' || session.user.role === 'ADMIN')) {
+    if (session && session.user.role === 'CUSTOMER') {
       try {
         const data = await App.API.callApi('getCustomerPortalData', {});
         portalHtml = `
           <div class="card mb-lg">
             <div class="flex justify-between items-center flex-wrap gap-sm mb-md">
               <div>
-                <div class="eyebrow">Signed In: ${U.escapeHtml(session.user.role)}</div>
+                <div class="eyebrow">My Account</div>
                 <h2 style="margin:0;">Welcome, ${U.escapeHtml(session.user.name)}</h2>
-                ${data.party ? `<div class="tagline-italic">${U.escapeHtml(data.party.name)} · ${U.escapeHtml(data.party.party_type)}</div>` : ''}
+                ${data.party ? `<div class="tagline-italic">${U.escapeHtml(data.party.name)}</div>` : ''}
               </div>
               ${data.party && data.party.party_type === 'KIRANA' ? `
-                <div class="card" style="padding:10px 16px; background:var(--brand-gold-soft);">
-                  <div class="kpi-label">Current Credit Balance / Cap</div>
-                  <strong class="tabular" style="color:var(--brand-forest);">${U.formatInr(data.party.current_credit_inr)} / ${U.formatInr(data.party.weekly_credit_cap_inr)}</strong>
+                <div class="card" style="padding:10px 16px; background:var(--brand-yellow-soft);">
+                  <div class="kpi-label">Shop Credit Balance / Cap</div>
+                  <strong class="tabular">${U.formatInr(data.party.current_credit_inr)} / ${U.formatInr(data.party.weekly_credit_cap_inr)}</strong>
                 </div>
               ` : ''}
             </div>
-            <h3>Your Direct Orders (${data.orders.length})</h3>
+            <h3>Your Orders (${data.orders.length})</h3>
             ${data.orders.length > 0
               ? `<div class="table-wrap mb-md"><table class="data-table"><thead><tr><th>Order ID</th><th>Date</th><th>Flavour</th><th>Qty</th><th>Total</th><th>Status</th></tr></thead><tbody>
                   ${data.orders.map(function (o) {
                     return `<tr><td>${U.escapeHtml(o.order_id)}</td><td>${U.formatShortDate(o.order_date)}</td><td>${U.escapeHtml(o.sku_id)}</td><td class="tabular">${U.escapeHtml(o.qty_packs)}</td><td class="tabular">${U.formatInr(o.total_inr)}</td><td>${U.statusBadge(o.order_status)}</td></tr>`;
                   }).join('')}
                 </tbody></table></div>`
-              : '<p class="tagline-italic">No direct orders recorded under your account yet.</p>'
+              : '<p class="tagline-italic">No orders recorded under your account yet.</p>'
             }
-            ${data.consignments.length > 0 ? `
-              <h3>Your Kirana Consignment Statements</h3>
-              <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>SKU</th><th>Sold</th><th>Due</th><th>Paid</th><th>Closing Stock</th></tr></thead><tbody>
-                ${data.consignments.map(function (c) {
-                  return `<tr><td>${U.formatShortDate(c.visit_date)}</td><td>${U.escapeHtml(c.sku_id)}</td><td class="tabular">${U.escapeHtml(c.sold_packs)}</td><td class="tabular">${U.formatInr(c.amount_due_inr)}</td><td class="tabular">${U.formatInr(c.cash_collected_inr)}</td><td class="tabular">${U.escapeHtml(c.closing_stock_packs)}</td></tr>`;
-                }).join('')}
-              </tbody></table></div>
-            ` : ''}
           </div>
         `;
       } catch (err) {
@@ -689,9 +917,9 @@ window.MuriApp = window.MuriApp || {};
         ${portalHtml}
         <div class="grid grid-2" style="align-items:start;">
           <div class="card-rose-frame">
-            <div class="eyebrow">Pouch QR Validation Feedback</div>
+            <div class="eyebrow">Pouch Feedback</div>
             <h2>Rate Your Muri Magic Pack</h2>
-            <p class="tagline-italic">Your honest rating directly contributes 15% + repeat score to our Hero-SKU validation.</p>
+            <p class="tagline-italic">Loved the crunch or want more spice? Tell us below!</p>
             <form id="portal-feedback-form" class="form-grid mt-md">
               <div class="field">
                 <label for="fb-batch">Pouch Batch Number (Optional if selecting flavour)</label>
@@ -708,7 +936,7 @@ window.MuriApp = window.MuriApp || {};
               </div>
               <div class="form-grid form-grid-2">
                 <div class="field">
-                  <label for="fb-rating">Rating (1 to 5 Stars) *</label>
+                  <label for="fb-rating">Rating *</label>
                   <select id="fb-rating" required>
                     <option value="5">5 ★ — Loved the crunch!</option>
                     <option value="4">4 ★ — Very good</option>
@@ -718,30 +946,24 @@ window.MuriApp = window.MuriApp || {};
                   </select>
                 </div>
                 <div class="field">
-                  <label for="fb-repeat">Would you buy again? *</label>
+                  <label for="fb-repeat">Order again? *</label>
                   <select id="fb-repeat">
                     <option value="true">Yes, definitely</option>
                     <option value="false">Not sure / No</option>
                   </select>
                 </div>
               </div>
-              <div class="field">
-                <label for="fb-name">Your Name</label>
-                <input id="fb-name" value="${session ? U.escapeHtml(session.user.name) : ''}" placeholder="Optional" />
-              </div>
-              <div class="field">
-                <label for="fb-comment">Feedback on Crunch, Flavour &amp; Seal</label>
-                <textarea id="fb-comment" placeholder="Tell us what you loved or what we can improve..."></textarea>
-              </div>
-              <button type="submit" class="btn btn-primary" id="fb-submit-btn">Submit Verified Feedback</button>
+              <div class="field"><label for="fb-name">Your Name</label><input id="fb-name" value="${session ? U.escapeHtml(session.user.name) : ''}" placeholder="Optional" /></div>
+              <div class="field"><label for="fb-comment">Your Review</label><textarea id="fb-comment" placeholder="Tell us what you loved..."></textarea></div>
+              <button type="submit" class="btn btn-primary" id="fb-submit-btn">Submit Review</button>
             </form>
             <div id="fb-result" class="mt-md"></div>
           </div>
           <div class="card">
-            <div class="eyebrow">Customer &amp; Shop Portal</div>
-            <h3>Track Orders or Consignment Statements</h3>
+            <div class="eyebrow">Order History</div>
+            <h3>Track Your Orders</h3>
             <p style="color:var(--text-secondary);">
-              ${session ? 'You are signed in as ' + U.escapeHtml(session.user.email) + '.' : 'Sign in or create a free portal account to view your direct order history or Kirana shop weekly balances.'}
+              ${session ? 'Signed in as ' + U.escapeHtml(session.user.email) + '.' : 'Sign in or create a free customer account to track your snack orders.'}
             </p>
             ${!session ? '<a href="#/login" class="btn btn-outline">Sign In / Register</a>' : ''}
             ${qrBatch ? `<div id="qr-batch-info" class="mt-md"><div class="skeleton-line w-60"></div></div>` : ''}
@@ -757,12 +979,7 @@ window.MuriApp = window.MuriApp || {};
         if (res.found) {
           const skuSel = document.getElementById('fb-sku');
           if (skuSel) skuSel.value = res.sku_id;
-          box.innerHTML = `
-            <div class="card" style="background:var(--brand-forest-soft);">
-              <strong>Scanned Batch Verified: ${U.escapeHtml(res.name_en)}</strong>
-              <div style="font-size:0.85rem;">Mfg: ${U.formatShortDate(res.mfg_date)} · Best Before: ${U.formatShortDate(res.best_before_date)}</div>
-            </div>
-          `;
+          box.innerHTML = `<div class="card" style="background:var(--brand-yellow-soft);"><strong>Verified Pack: ${U.escapeHtml(res.name_en)}</strong><div>Mfg: ${U.formatShortDate(res.mfg_date)} · Best Before: ${U.formatShortDate(res.best_before_date)}</div></div>`;
         } else {
           box.innerHTML = `<div class="badge badge-warning">Batch ${U.escapeHtml(qrBatch)} not found.</div>`;
         }
@@ -793,21 +1010,24 @@ window.MuriApp = window.MuriApp || {};
     };
   }
 
-  function renderContact(root) {
+  function renderContact(root, appState) {
+    const settings = (appState && appState.ping && appState.ping.settings) || {};
+    const waHref = U.buildWhatsAppLink(settings.whatsappNumber || App.CONFIG.SOCIAL_LINKS.whatsappFallback, 'Namaskar Muri Magic! I have a question about snack orders.');
     root.innerHTML = `
       <div class="container py-xl">
-        <div class="card-rose-frame" style="max-width:720px; margin:0 auto;">
+        <div class="card-rose-frame" style="max-width:740px; margin:0 auto;">
           <div class="eyebrow">Contact Muri Magic Foods</div>
-          <h1>Get in Touch (Kolkata)</h1>
-          <p class="tagline-italic">For direct orders, housing-society group orders, office pantries, or Kirana partnerships.</p>
+          <h1>We'd Love to Hear From You</h1>
+          <p class="tagline-italic">Direct snack orders, society party boxes, or store enquiries in Kolkata.</p>
           <div class="grid grid-2 mt-md">
             <div class="card">
-              <h4 class="title-gold">Kitchen &amp; Business</h4>
-              <p style="margin:0; font-size:0.9rem;">Muri Magic Foods<br/>Kolkata, West Bengal, India<br/>Sole Proprietorship · FSSAI Basic Reg</p>
+              <h4 class="title-gold">Kolkata Kitchen</h4>
+              <p style="margin:0; font-size:0.9rem;">Muri Magic Foods<br/>Kolkata, West Bengal, India<br/>${U.escapeHtml(U.formatFssaiLabel(settings.fssaiNumber))}</p>
             </div>
             <div class="card">
-              <h4 class="title-gold">Quick Channels</h4>
-              <p style="margin:0; font-size:0.9rem;">Use our <a href="#/kirana-partners">Kirana Partner Form</a> or place a <a href="#/flavours">WhatsApp Direct Order</a> anytime.</p>
+              <h4 class="title-gold">Order &amp; Support</h4>
+              <p style="margin:0 0 10px; font-size:0.9rem;">Chat directly on WhatsApp or explore flavours online.</p>
+              <a class="btn btn-primary btn-sm" href="${U.escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer">${App.ICONS.whatsapp()} Message on WhatsApp</a>
             </div>
           </div>
         </div>
@@ -823,18 +1043,16 @@ window.MuriApp = window.MuriApp || {};
           <div class="eyebrow">Legal &amp; Compliance</div>
           <h1>${isPrivacy ? 'Privacy & Cookie Policy' : 'Terms & Conditions'}</h1>
           ${isPrivacy ? `
-            <p>Muri Magic Foods collects only the contact details needed to fulfil snack orders, Kirana consignment deliveries, and verified batch feedback.</p>
+            <p>Muri Magic Foods collects only the contact details needed to deliver your snack orders and verify feedback.</p>
             <ul>
-              <li><strong>Browser Storage:</strong> We use localStorage strictly for your active login token, cached offline field route data, and unsynced offline entries—never for third-party ad tracking.</li>
-              <li><strong>Data Isolation:</strong> Customer and Kirana portal accounts can view only their own order and consignment history.</li>
-              <li><strong>FSSAI Records:</strong> Supplier purchase records are retained for at least 6 months for food-safety compliance.</li>
+              <li><strong>Browser Storage:</strong> Used strictly for your shopping bag, login session, and referral link attribution—never third-party ad tracking.</li>
+              <li><strong>Customer Privacy:</strong> Order history in the customer portal is strictly isolated to your account.</li>
             </ul>
           ` : `
-            <p>These terms govern purchases and Kirana consignment placements with <strong>Muri Magic Foods</strong> (Kolkata, West Bengal).</p>
+            <p>These terms govern orders placed with <strong>Muri Magic Foods</strong> (Kolkata, West Bengal).</p>
             <ul>
-              <li><strong>Direct Orders:</strong> B2C orders via WhatsApp, Instagram, Facebook, or Web are billed at printed MRP.</li>
-              <li><strong>Kirana Consignment:</strong> Distributor billing is 68% of MRP (32% retailer margin), reconciled weekly on actual sold packs (<code>Sold = Placed − Remaining</code>) with a strict 1-week credit cap.</li>
-              <li><strong>Freshness Guarantee:</strong> Always check Best-Before dates (45–60 days standard; 25 days fragile flavours). Do not consume if pouch seal is broken.</li>
+              <li><strong>Direct Orders:</strong> Online orders are billed at printed MRP (inclusive of all taxes).</li>
+              <li><strong>Freshness Guarantee:</strong> Always check Best-Before dates printed on your pouch and do not consume if the seal is damaged.</li>
             </ul>
           `}
         </div>
@@ -852,10 +1070,10 @@ window.MuriApp = window.MuriApp || {};
     root.innerHTML = `
       <div class="container py-xl">
         <div class="card-rose-frame" style="max-width:500px; margin:0 auto;">
-          <div class="eyebrow">Muri Magic &amp; MuriOps Access</div>
+          <div class="eyebrow">Muri Magic Account</div>
           <div class="flex gap-xs mb-md flex-wrap" id="auth-tabs">
             <button type="button" class="btn btn-sm ${initialTab === 'login' ? 'btn-primary' : 'btn-outline'}" data-tab="login">Sign In</button>
-            <button type="button" class="btn btn-sm ${initialTab === 'register' ? 'btn-primary' : 'btn-outline'}" data-tab="register">Customer / Kirana Sign Up</button>
+            <button type="button" class="btn btn-sm ${initialTab === 'register' ? 'btn-primary' : 'btn-outline'}" data-tab="register">Create Account</button>
             ${needsSetup ? `<button type="button" class="btn btn-sm ${initialTab === 'setup' ? 'btn-gold' : 'btn-outline'}" data-tab="setup">Founder Setup</button>` : ''}
           </div>
           <div id="auth-tab-body"></div>
@@ -868,7 +1086,7 @@ window.MuriApp = window.MuriApp || {};
       if (tab === 'login') {
         body.innerHTML = `
           <h2 class="mb-sm">Sign In</h2>
-          <p class="tagline-italic">Founder Admin, Helper, and Customer/Kirana Portal login.</p>
+          <p class="tagline-italic">Customer order portal and staff login.</p>
           <form id="login-form" class="form-grid">
             <div class="field"><label for="lg-email">Email *</label><input id="lg-email" type="email" required /></div>
             <div class="field"><label for="lg-pass">Password *</label><input id="lg-pass" type="password" required /></div>
@@ -894,14 +1112,14 @@ window.MuriApp = window.MuriApp || {};
         };
       } else if (tab === 'register') {
         body.innerHTML = `
-          <h2 class="mb-sm">Create Customer / Kirana Account</h2>
+          <h2 class="mb-sm">Create Customer Account</h2>
           <form id="reg-form" class="form-grid">
             <div class="field">
               <label for="rg-type">Account Type *</label>
-              <select id="rg-type"><option value="B2C">Direct Customer (B2C)</option><option value="KIRANA">Kirana Shop Partner</option></select>
+              <select id="rg-type"><option value="B2C">Snack Customer</option><option value="KIRANA">Retail Store Partner</option></select>
             </div>
             <div class="field"><label for="rg-name">Full Name *</label><input id="rg-name" required /></div>
-            <div class="field"><label for="rg-shop">Shop Name (if Kirana)</label><input id="rg-shop" /></div>
+            <div class="field"><label for="rg-shop">Shop Name (if Retail Store)</label><input id="rg-shop" /></div>
             <div class="form-grid form-grid-2">
               <div class="field"><label for="rg-phone">Mobile *</label><input id="rg-phone" required minlength="10" /></div>
               <div class="field"><label for="rg-area">Kolkata Area</label><input id="rg-area" /></div>
@@ -936,7 +1154,7 @@ window.MuriApp = window.MuriApp || {};
       } else if (tab === 'setup' && needsSetup) {
         body.innerHTML = `
           <h2 class="mb-sm">One-Time Founder Admin Setup</h2>
-          <p class="tagline-italic">Creates your MuriOps Spreadsheet, 54-SKU schema, and locks Admin bootstrap.</p>
+          <p class="tagline-italic">Creates your MuriOps database and locks Admin bootstrap.</p>
           <form id="setup-form" class="form-grid">
             <div class="field"><label for="st-name">Founder Name *</label><input id="st-name" required /></div>
             <div class="field"><label for="st-email">Founder Email *</label><input id="st-email" type="email" required /></div>
@@ -945,14 +1163,14 @@ window.MuriApp = window.MuriApp || {};
               <div class="field"><label for="st-wa">Business WhatsApp</label><input id="st-wa" placeholder="10-digit mobile" /></div>
               <div class="field"><label for="st-fssai">FSSAI Reg No. (Optional)</label><input id="st-fssai" /></div>
             </div>
-            <button type="submit" class="btn btn-gold" id="st-btn">Initialise MuriOps ERP</button>
+            <button type="submit" class="btn btn-gold" id="st-btn">Initialise Account</button>
           </form>
         `;
         document.getElementById('setup-form').onsubmit = async function (e) {
           e.preventDefault();
           const btn = document.getElementById('st-btn');
           btn.disabled = true;
-          btn.textContent = 'Initialising Sheets & Triggers...';
+          btn.textContent = 'Initialising...';
           try {
             const res = await App.API.callApi('setupInitialAdmin', {
               name: document.getElementById('st-name').value.trim(),
@@ -963,12 +1181,12 @@ window.MuriApp = window.MuriApp || {};
             });
             App.API.saveSession(res);
             if (appState && appState.ping) appState.ping.needsInitialSetup = false;
-            U.toast('MuriOps ERP initialised!', 'info');
+            U.toast('MuriOps initialised!', 'info');
             window.location.hash = '#/erp/dashboard';
           } catch (err) {
             U.toast(err.message, 'error');
             btn.disabled = false;
-            btn.textContent = 'Initialise MuriOps ERP';
+            btn.textContent = 'Initialise Account';
           }
         };
       }
@@ -983,6 +1201,12 @@ window.MuriApp = window.MuriApp || {};
       };
     });
   }
+
+  App.Cart = {
+    getCartCount: getCartCount,
+    openCartDrawer: openCartDrawer,
+    closeCartDrawer: closeCartDrawer
+  };
 
   App.PublicViews = {
     renderHome: renderHome,
