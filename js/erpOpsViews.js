@@ -192,7 +192,6 @@ window.MuriApp = window.MuriApp || {};
 
     App.ErpCoreViews.renderErpShell(root, '#/erp/production', user, html);
 
-    // Live cooling badge tick
     coolingTimerInterval = setInterval(function () {
       document.querySelectorAll('.js-live-cool').forEach(function (el) {
         const st = el.getAttribute('data-start');
@@ -233,6 +232,8 @@ window.MuriApp = window.MuriApp || {};
 
     document.getElementById('batch-card-form').onsubmit = async function (e) {
       e.preventDefault();
+      const submitBtn = document.getElementById('bt-submit-btn');
+      submitBtn.disabled = true;
       const mode = document.getElementById('bt-mode').value;
       const nowIso = new Date().toISOString();
       const payload = {
@@ -267,7 +268,10 @@ window.MuriApp = window.MuriApp || {};
           U.toast('Batch ' + res.batch.batch_id + ' saved (' + res.batch.qc_decision + ')!', 'info');
         }
         renderProduction(root, user);
-      } catch (err) { U.toast(err.message, 'error'); }
+      } catch (err) {
+        U.toast(err.message, 'error');
+        submitBtn.disabled = false;
+      }
     };
 
     document.querySelectorAll('.js-eval-hold').forEach(function (btn) {
@@ -376,6 +380,45 @@ window.MuriApp = window.MuriApp || {};
     const visits = routeBundle.recentVisits || [];
     const orders = ordersBundle.orders || [];
 
+    function renderShopOptions(selectedId) {
+      return '<option value="">-- Select Shop --</option>' + shops.map(function (s) {
+        const sel = s.party_id === selectedId ? 'selected' : '';
+        return `<option value="${U.escapeHtml(s.party_id)}" ${sel}>${s.is_today_route ? '★ TODAY: ' : ''}${U.escapeHtml(s.name)} — ${U.escapeHtml(s.area_route)} (Due ${U.formatInr(s.current_credit_inr)})</option>`;
+      }).join('');
+    }
+
+    function renderSkuOptions(selectedId) {
+      return '<option value="">-- Select SKU --</option>' + skus.map(function (s) {
+        const sel = s.sku_id === selectedId ? 'selected' : '';
+        return `<option value="${U.escapeHtml(s.sku_id)}" ${sel}>${U.escapeHtml(s.name_en)} (Dist ${U.formatInr(s.dist_price_inr)} · Avail ${s.available_fifo_packs})</option>`;
+      }).join('');
+    }
+
+    function renderVisitsRows() {
+      return visits.slice(0, 50).map(function (v) {
+        return `<tr>
+          <td>${U.formatShortDate(v.visit_date)}</td>
+          <td>${U.escapeHtml(v.shop_id)}</td>
+          <td>${U.escapeHtml(v.sku_id)}</td>
+          <td class="tabular">${U.escapeHtml(v.sold_packs)}</td>
+          <td class="tabular">${U.formatInr(v.amount_due_inr)}</td>
+          <td class="tabular">${U.formatInr(v.cash_collected_inr)}</td>
+          <td class="tabular">${U.escapeHtml(v.new_placed_packs)}</td>
+          <td>${v.credit_cap_exceeded ? '<span class="badge badge-danger">CAP EXCEEDED</span>' : '<span class="badge badge-success">OK</span>'}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderRouteListRows() {
+      return shops.length > 0 ? shops.map(function (s) {
+        return `<tr>
+          <td><strong>${U.escapeHtml(s.name)}</strong><div style="font-size:0.76rem;">${U.escapeHtml(s.area_route)}</div></td>
+          <td>${s.is_today_route ? '<span class="badge badge-success">' + U.escapeHtml(s.visit_day) + ' TODAY</span>' : U.escapeHtml(s.visit_day)}</td>
+          <td class="tabular">${U.formatInr(s.current_credit_inr)} / ${U.formatInr(s.weekly_credit_cap_inr)}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="3" class="tagline-italic">Add Kirana shops in Masters first.</td></tr>';
+    }
+
     const html = `
       <div class="flex justify-between items-center flex-wrap gap-md mb-md">
         <div>
@@ -396,21 +439,11 @@ window.MuriApp = window.MuriApp || {};
             <form id="visit-form" class="form-grid mt-sm">
               <div class="field">
                 <label for="vs-shop">Kirana Shop (Today's Route First) *</label>
-                <select id="vs-shop" required>
-                  <option value="">-- Select Shop --</option>
-                  ${shops.map(function (s) {
-                    return `<option value="${U.escapeHtml(s.party_id)}">${s.is_today_route ? '★ TODAY: ' : ''}${U.escapeHtml(s.name)} — ${U.escapeHtml(s.area_route)} (Due ${U.formatInr(s.current_credit_inr)})</option>`;
-                  }).join('')}
-                </select>
+                <select id="vs-shop" required>${renderShopOptions('')}</select>
               </div>
               <div class="field">
                 <label for="vs-sku">Flavour *</label>
-                <select id="vs-sku" required>
-                  <option value="">-- Select SKU --</option>
-                  ${skus.map(function (s) {
-                    return `<option value="${U.escapeHtml(s.sku_id)}">${U.escapeHtml(s.name_en)} (Dist ${U.formatInr(s.dist_price_inr)} · Avail ${s.available_fifo_packs})</option>`;
-                  }).join('')}
-                </select>
+                <select id="vs-sku" required>${renderSkuOptions('')}</select>
               </div>
               <div class="form-grid form-grid-2">
                 <div class="field"><label for="vs-open">Opening Placed Packs</label><input id="vs-open" type="number" min="0" value="0" required /></div>
@@ -432,15 +465,7 @@ window.MuriApp = window.MuriApp || {};
             <h3>Weekly Route List (${shops.length} Active Shops)</h3>
             <div class="table-wrap mt-sm"><table class="data-table">
               <thead><tr><th>Shop &amp; Area</th><th>Day</th><th>Due / 1-Wk Cap</th></tr></thead>
-              <tbody>
-                ${shops.length > 0 ? shops.map(function (s) {
-                  return `<tr>
-                    <td><strong>${U.escapeHtml(s.name)}</strong><div style="font-size:0.76rem;">${U.escapeHtml(s.area_route)}</div></td>
-                    <td>${s.is_today_route ? '<span class="badge badge-success">' + U.escapeHtml(s.visit_day) + ' TODAY</span>' : U.escapeHtml(s.visit_day)}</td>
-                    <td class="tabular">${U.formatInr(s.current_credit_inr)} / ${U.formatInr(s.weekly_credit_cap_inr)}</td>
-                  </tr>`;
-                }).join('') : '<tr><td colspan="3" class="tagline-italic">Add Kirana shops in Masters first.</td></tr>'}
-              </tbody>
+              <tbody id="route-shops-tbody">${renderRouteListRows()}</tbody>
             </table></div>
           </div>
         </div>
@@ -449,20 +474,7 @@ window.MuriApp = window.MuriApp || {};
           <h3>Recent Consignment Visits</h3>
           <div class="table-wrap mt-sm"><table class="data-table">
             <thead><tr><th>Date</th><th>Shop</th><th>SKU</th><th>Sold</th><th>Due (68%)</th><th>Cash Collected</th><th>Restock</th><th>Cap Flag</th></tr></thead>
-            <tbody>
-              ${visits.map(function (v) {
-                return `<tr>
-                  <td>${U.formatShortDate(v.visit_date)}</td>
-                  <td>${U.escapeHtml(v.shop_id)}</td>
-                  <td>${U.escapeHtml(v.sku_id)}</td>
-                  <td class="tabular">${U.escapeHtml(v.sold_packs)}</td>
-                  <td class="tabular">${U.formatInr(v.amount_due_inr)}</td>
-                  <td class="tabular">${U.formatInr(v.cash_collected_inr)}</td>
-                  <td class="tabular">${U.escapeHtml(v.new_placed_packs)}</td>
-                  <td>${v.credit_cap_exceeded ? '<span class="badge badge-danger">CAP EXCEEDED</span>' : '<span class="badge badge-success">OK</span>'}</td>
-                </tr>`;
-              }).join('')}
-            </tbody>
+            <tbody id="recent-visits-tbody">${renderVisitsRows()}</tbody>
           </table></div>
         </div>
       </div>
@@ -510,10 +522,14 @@ window.MuriApp = window.MuriApp || {};
     document.getElementById('tab-route-btn').onclick = function () {
       document.getElementById('sales-route-panel').classList.remove('hidden');
       document.getElementById('sales-orders-panel').classList.add('hidden');
+      document.getElementById('tab-route-btn').className = 'btn btn-primary btn-sm';
+      document.getElementById('tab-orders-btn').className = 'btn btn-outline btn-sm';
     };
     document.getElementById('tab-orders-btn').onclick = function () {
       document.getElementById('sales-route-panel').classList.add('hidden');
       document.getElementById('sales-orders-panel').classList.remove('hidden');
+      document.getElementById('tab-route-btn').className = 'btn btn-outline btn-sm';
+      document.getElementById('tab-orders-btn').className = 'btn btn-primary btn-sm';
     };
 
     const recalcVisit = function () {
@@ -546,16 +562,23 @@ window.MuriApp = window.MuriApp || {};
 
     document.getElementById('visit-form').onsubmit = async function (e) {
       e.preventDefault();
-      const shop = shops.find(function (s) { return s.party_id === document.getElementById('vs-shop').value; });
-      const sku = skus.find(function (s) { return s.sku_id === document.getElementById('vs-sku').value; });
+      const submitBtn = document.getElementById('vs-submit');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving Visit...';
+
+      const shopId = document.getElementById('vs-shop').value;
+      const skuId = document.getElementById('vs-sku').value;
+      const shop = shops.find(function (s) { return s.party_id === shopId; });
+      const sku = skus.find(function (s) { return s.sku_id === skuId; });
       const payload = {
-        shop_id: document.getElementById('vs-shop').value,
-        sku_id: document.getElementById('vs-sku').value,
+        shop_id: shopId,
+        sku_id: skuId,
         opening_placed_packs: Number(document.getElementById('vs-open').value),
         remaining_packs: Number(document.getElementById('vs-rem').value),
         cash_collected_inr: Number(document.getElementById('vs-cash').value),
         new_placed_packs: Number(document.getElementById('vs-new').value)
       };
+
       try {
         const res = await App.API.callApi('saveConsignmentVisit', payload, {
           allowOfflineQueue: true,
@@ -566,7 +589,28 @@ window.MuriApp = window.MuriApp || {};
           if (typeof App.updateOfflineBar === 'function') App.updateOfflineBar();
           return;
         }
+
         const v = res.visit;
+        // Update live route state cleanly without losing the WhatsApp receipt
+        if (shop) shop.current_credit_inr = res.shopBalanceInr;
+        if (sku) sku.available_fifo_packs = Math.max(0, Number(sku.available_fifo_packs || 0) - Number(v.new_placed_packs || 0));
+        lastStockMap[shopId + '::' + skuId] = {
+          closing_stock_packs: v.closing_stock_packs,
+          visit_date: v.visit_date
+        };
+        visits.unshift(v);
+
+        document.getElementById('vs-shop').innerHTML = renderShopOptions(shopId);
+        document.getElementById('vs-sku').innerHTML = renderSkuOptions('');
+        document.getElementById('route-shops-tbody').innerHTML = renderRouteListRows();
+        document.getElementById('recent-visits-tbody').innerHTML = renderVisitsRows();
+
+        document.getElementById('vs-open').value = 0;
+        document.getElementById('vs-rem').value = 0;
+        document.getElementById('vs-cash').value = 0;
+        document.getElementById('vs-new').value = 0;
+        recalcVisit();
+
         const waText = `Muri Magic Receipt (${v.visit_date})\nShop: ${shop ? shop.name : v.shop_id}\nFlavour: ${sku ? sku.name_en : v.sku_id}\nSold: ${v.sold_packs} | Due: ₹${v.amount_due_inr}\nCash Paid: ₹${v.cash_collected_inr}\nRestocked: ${v.new_placed_packs} | Closing Shelf: ${v.closing_stock_packs}\nBalance Due: ₹${res.shopBalanceInr}`;
         const waUrl = U.buildWhatsAppLink(shop ? shop.phone : '', waText);
         document.getElementById('vs-receipt-box').innerHTML = `
@@ -576,7 +620,12 @@ window.MuriApp = window.MuriApp || {};
           </div>
         `;
         U.toast('Shop visit saved!', 'info');
-      } catch (err) { U.toast(err.message, 'error'); }
+      } catch (err) {
+        U.toast(err.message, 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Shop Visit';
+      }
     };
 
     document.getElementById('erp-direct-order-form').onsubmit = async function (e) {
@@ -922,15 +971,27 @@ window.MuriApp = window.MuriApp || {};
       } catch (err) { box.textContent = err.message; }
     };
 
-    document.getElementById('btn-ai-label').onclick = async function () {
-      const flavour = window.prompt('Enter English flavour name (e.g., Kasundi Mustard Muri):');
-      if (!flavour) return;
-      const box = document.getElementById('ai-output-box');
-      box.textContent = 'Generating Bengali & English copy...';
-      try {
-        const res = await App.API.callApi('generateAiInsight', { mode: 'LABEL_COPY', flavourName: flavour });
-        box.textContent = res.text;
-      } catch (err) { box.textContent = err.message; }
+    document.getElementById('btn-ai-label').onclick = function () {
+      U.openModal('Suggest Bengali Label Copy', `
+        <form id="ai-label-form" class="form-grid">
+          <div class="field"><label for="ai-flav">Flavour Name (English) *</label><input id="ai-flav" required placeholder="e.g., Kasundi Mustard Muri" /></div>
+          <div class="field"><label for="ai-ings">Key Ingredients (Optional)</label><input id="ai-ings" placeholder="e.g., Roasted muri, Bengal kasundi, black salt" /></div>
+          <button type="submit" class="btn btn-primary">Generate Suggestion</button>
+        </form>
+      `, function () {
+        document.getElementById('ai-label-form').onsubmit = async function (ev) {
+          ev.preventDefault();
+          const flavour = document.getElementById('ai-flav').value.trim();
+          const ings = document.getElementById('ai-ings').value.trim();
+          U.closeModal();
+          const box = document.getElementById('ai-output-box');
+          box.textContent = 'Generating Bengali & English copy...';
+          try {
+            const res = await App.API.callApi('generateAiInsight', { mode: 'LABEL_COPY', flavourName: flavour, ingredientsText: ings });
+            box.textContent = res.text;
+          } catch (err) { box.textContent = err.message; }
+        };
+      });
     };
 
     document.getElementById('helper-form').onsubmit = async function (e) {
