@@ -15,7 +15,7 @@ window.MuriApp = window.MuriApp || {};
    * to GitHub Pages (e.g. 'https://script.google.com/macros/s/AKfycb.../exec').
    * Note: Admins can also temporarily bind/test a URL via the Setup modal.
    */
-  const DEFAULT_GAS_WEBAPP_URL = 'REPLACE_WITH_YOUR_DEPLOYED_GAS_WEBAPP_EXEC_URL';
+  const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzKoOwXuZc3wqXecmppd5NCEnBg59z5Hl6SJWdopYVCynSdwvQJczrCY0Pnohay9ZCFPw/exec';
 
   App.CONFIG = {
     BRAND_NAME: 'Muri Magic',
