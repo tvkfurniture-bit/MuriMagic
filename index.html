@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#133C33" />
-  <meta name="description" content="Muri Magic — Crunch Light, Snack Bright. Hygienic artisanal roasted puffed rice (muri) snacks from Kolkata, powered by MuriOps ERP." />
-  <title>Muri Magic — Crunch Light, Snack Bright | Artisanal Kolkata Snacks &amp; MuriOps</title>
+  <meta name="theme-color" content="#111111" />
+  <meta name="description" content="Muri Magic — Crunch Light, Snack Bright. Hygienic artisanal roasted puffed rice (muri) snacks freshly made in Kolkata. Order crispy pouches &amp; snack boxes online." />
+  <title>Muri Magic — Crunch Light, Snack Bright | Crispy Kolkata Snacks</title>
 
-  <!-- Brand Icon (Forest Green + Gold + Rose Accent inline SVG favicon) -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23133C33'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23F48BA6' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='24' fill='%23FEF9E7'%3EMM%3C/text%3E%3C/svg%3E" />
+  <!-- Brand Icon (Snack Yellow + Black + Red inline SVG favicon) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111111'/%3E%3Crect x='5' y='5' width='54' height='54' rx='11' fill='%23FFC700' stroke='%23D9232E' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='24' fill='%23111111'%3EMM%3C/text%3E%3C/svg%3E" />
 
   <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json" />
@@ -24,18 +24,18 @@
 <body>
   <a class="skip-link" href="#app-main">Skip to main content</a>
 
-  <!-- Rose-Pink Framing Brand Ribbon (Matched to Muri Magic brand identity) -->
+  <!-- Top Snack Brand Announcement Ribbon -->
   <div id="top-brand-ribbon" class="brand-ribbon" role="region" aria-label="Brand announcement">
     <div class="container brand-ribbon-inner">
-      <span><strong>MURI MAGIC</strong> · <em>Crunch Light, Snack Bright</em> · Small 1 kg Fresh-Roasted Batches in Kolkata</span>
+      <span><strong>MURI MAGIC</strong> · <em>Crunch Light, Snack Bright</em> · Freshly Roasted Crispy Snacks · Kolkata Delivery</span>
       <span id="connection-pill" class="conn-pill conn-online" aria-live="polite">Online</span>
     </div>
   </div>
 
-  <!-- Global Navigation Header (dynamically adapted for Public / Customer / ERP modes) -->
+  <!-- Global Navigation Header -->
   <header id="app-header" class="site-header"></header>
 
-  <!-- Offline Sync Banner (visible only when field actions are queued offline) -->
+  <!-- Offline Sync Banner (visible only in ERP field mode when entries wait offline) -->
   <div id="offline-sync-bar" class="offline-sync-bar hidden" role="status" aria-live="polite"></div>
 
   <!-- Primary Application Workspace -->
@@ -49,11 +49,14 @@
     </div>
   </main>
 
-  <!-- Global Footer (Public & Customer Portal pages) -->
+  <!-- Global Footer -->
   <footer id="app-footer" class="site-footer"></footer>
 
   <!-- Mobile Field Bottom Navigation (ERP Mobile Mode) -->
   <nav id="erp-mobile-bar" class="erp-mobile-bar hidden" aria-label="Mobile ERP quick actions"></nav>
+
+  <!-- Slide-Over Snack Cart Drawer -->
+  <div id="cart-root" class="cart-backdrop hidden" role="dialog" aria-modal="true" aria-label="Your Snack Cart"></div>
 
   <!-- Accessible Modal Dialog Root -->
   <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div>
@@ -61,10 +64,10 @@
   <!-- Toast Notification Stack -->
   <div id="toast-root" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Dedicated Print Area for Bilingual English/Bengali Sticker Labels & Traceability -->
+  <!-- Dedicated Print Area for Bilingual English/Bengali Sticker Labels -->
   <section id="print-root" class="print-only" aria-hidden="true"></section>
 
-  <!-- Modular Frontend Scripts (Zero Build Tooling Required) -->
+  <!-- Modular Frontend Scripts -->
   <script defer src="js/config.js"></script>
   <script defer src="js/api.js"></script>
   <script defer src="js/ui.js"></script>
