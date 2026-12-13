@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#133C33" />
+  <meta name="description" content="Muri Magic — Crunch Light, Snack Bright. Hygienic artisanal roasted puffed rice (muri) snacks from Kolkata, powered by MuriOps ERP." />
+  <title>Muri Magic — Crunch Light, Snack Bright | Artisanal Kolkata Snacks &amp; MuriOps</title>
+
+  <!-- Brand Icon (Forest Green + Gold + Rose Accent inline SVG favicon) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23133C33'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23F48BA6' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='24' fill='%23FEF9E7'%3EMM%3C/text%3E%3C/svg%3E" />
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- Google Fonts: Geometric Display + Humanist Editorial + Bengali Bilingual Labels -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Noto+Sans+Bengali:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Design System Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#app-main">Skip to main content</a>
+
+  <!-- Rose-Pink Framing Brand Ribbon (Matched to Muri Magic brand identity) -->
+  <div id="top-brand-ribbon" class="brand-ribbon" role="region" aria-label="Brand announcement">
+    <div class="container brand-ribbon-inner">
+      <span><strong>MURI MAGIC</strong> · <em>Crunch Light, Snack Bright</em> · Small 1 kg Fresh-Roasted Batches in Kolkata</span>
+      <span id="connection-pill" class="conn-pill conn-online" aria-live="polite">Online</span>
+    </div>
+  </div>
+
+  <!-- Global Navigation Header (dynamically adapted for Public / Customer / ERP modes) -->
+  <header id="app-header" class="site-header"></header>
+
+  <!-- Offline Sync Banner (visible only when field actions are queued offline) -->
+  <div id="offline-sync-bar" class="offline-sync-bar hidden" role="status" aria-live="polite"></div>
+
+  <!-- Primary Application Workspace -->
+  <main id="app-main" tabindex="-1">
+    <div class="container py-xl">
+      <div class="skeleton-card" aria-busy="true" aria-label="Loading Muri Magic">
+        <div class="skeleton-line w-40"></div>
+        <div class="skeleton-line w-80"></div>
+        <div class="skeleton-line w-60"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Global Footer (Public & Customer Portal pages) -->
+  <footer id="app-footer" class="site-footer"></footer>
+
+  <!-- Mobile Field Bottom Navigation (ERP Mobile Mode) -->
+  <nav id="erp-mobile-bar" class="erp-mobile-bar hidden" aria-label="Mobile ERP quick actions"></nav>
+
+  <!-- Accessible Modal Dialog Root -->
+  <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div>
+
+  <!-- Toast Notification Stack -->
+  <div id="toast-root" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Dedicated Print Area for Bilingual English/Bengali Sticker Labels & Traceability -->
+  <section id="print-root" class="print-only" aria-hidden="true"></section>
+
+  <!-- Modular Frontend Scripts (Zero Build Tooling Required) -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/api.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/publicViews.js"></script>
+  <script defer src="js/erpCoreViews.js"></script>
+  <script defer src="js/erpOpsViews.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
