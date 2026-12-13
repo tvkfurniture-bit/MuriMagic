@@ -33,8 +33,8 @@ window.MuriApp = window.MuriApp || {};
       <div class="erp-shell">
         <aside class="erp-sidebar" aria-label="MuriOps ERP Navigation">
           <div style="padding:8px 12px 16px; border-bottom:1px solid rgba(255,255,255,0.14); margin-bottom:8px;">
-            <div class="font-display" style="font-size:1.1rem; font-weight:800; color:#FEF9E7;">MuriOps ERP</div>
-            <div style="font-size:0.76rem; color:#F48BA6;">${U.escapeHtml(user.name)} · ${U.escapeHtml(user.role)}</div>
+            <div class="font-display" style="font-size:1.1rem; font-weight:800; color:#FFC700;">MuriOps ERP</div>
+            <div style="font-size:0.76rem; color:#E4E4E7;">${U.escapeHtml(user.name)} · ${U.escapeHtml(user.role)}</div>
           </div>
           ${allowedNav.map(function (item) {
             const isAct = activeRoute === item.route;
@@ -50,7 +50,6 @@ window.MuriApp = window.MuriApp || {};
       </div>
     `;
 
-    // Mobile sticky bottom bar with full role-aware Menu modal
     const mobileBar = document.getElementById('erp-mobile-bar');
     if (mobileBar) {
       mobileBar.classList.remove('hidden');
@@ -75,7 +74,7 @@ window.MuriApp = window.MuriApp || {};
                 const isAct = activeRoute === item.route;
                 return `<a href="${item.route}" class="btn ${isAct ? 'btn-primary' : 'btn-outline'} js-mobile-nav-link" style="justify-content:flex-start;">${U.escapeHtml(item.label)}</a>`;
               }).join('')}
-              <a href="#/" class="btn btn-rose js-mobile-nav-link" style="justify-content:flex-start;">Public Storefront ↗</a>
+              <a href="#/" class="btn btn-gold js-mobile-nav-link" style="justify-content:flex-start;">Public Storefront ↗</a>
             </div>
           `, function () {
             document.querySelectorAll('.js-mobile-nav-link').forEach(function (a) {
@@ -107,7 +106,7 @@ window.MuriApp = window.MuriApp || {};
       return {
         label: s.name_en,
         value: s.fresh_packs,
-        color: idx % 2 === 0 ? '#133C33' : '#856404'
+        color: idx % 2 === 0 ? '#111111' : '#D9232E'
       };
     });
 
@@ -120,7 +119,7 @@ window.MuriApp = window.MuriApp || {};
         </div>
         <div class="flex flex-wrap gap-xs">
           <a href="#/erp/production" class="btn btn-primary btn-sm">+ New 1 kg Batch</a>
-          <a href="#/erp/sales" class="btn btn-rose btn-sm">Kirana Route Mode</a>
+          <a href="#/erp/sales" class="btn btn-gold btn-sm">Kirana Route Mode</a>
           ${isAdmin ? '<a href="#/erp/purchasing" class="btn btn-outline btn-sm">+ Log Purchase Bill</a>' : ''}
         </div>
       </div>
@@ -188,7 +187,7 @@ window.MuriApp = window.MuriApp || {};
                 ${data.notifications.slice(0, 6).map(function (n) {
                   return `<div style="padding:10px; border:1px solid var(--border-light); border-radius:8px; background:var(--canvas-bg);">
                     <div class="flex justify-between items-center">${U.statusBadge(n.severity)} <span style="font-size:0.74rem; color:var(--text-muted);">${U.formatShortDate(n.created_at)}</span></div>
-                    <strong style="font-size:0.88rem; color:var(--brand-forest);">${U.escapeHtml(n.title)}</strong>
+                    <strong style="font-size:0.88rem;">${U.escapeHtml(n.title)}</strong>
                     <div style="font-size:0.8rem; color:var(--text-secondary);">${U.escapeHtml(n.message)}</div>
                   </div>`;
                 }).join('')}
@@ -249,7 +248,7 @@ window.MuriApp = window.MuriApp || {};
               <span class="badge badge-rose">${masters.skus.length - activeCount} Pipeline / Retired</span>
             </div>
             <div class="flex gap-xs flex-wrap">
-              <select id="sku-status-filter" style="min-height:36px; padding:0 10px; border-radius:8px; border:1px solid #D5D0C5;">
+              <select id="sku-status-filter" style="min-height:36px; padding:0 10px; border-radius:8px; border:1px solid #D4D4D8;">
                 <option value="ACTIVE">Active Launch &amp; Hero Only (${activeCount})</option>
                 <option value="ALL">All 54 Modeled SKUs (${masters.skus.length})</option>
               </select>
@@ -265,18 +264,16 @@ window.MuriApp = window.MuriApp || {};
             : masters.skus.filter(function (s) { return s.status === 'ACTIVE_LAUNCH' || s.status === 'HERO'; });
           document.getElementById('sku-table-box').innerHTML = `
             <div class="table-wrap"><table class="data-table">
-              <thead><tr><th>SKU</th><th>Flavour (EN / BN)</th><th>Series</th><th>Status</th><th>Pack</th><th>MRP</th><th>Dist (68%)</th><th>Shelf</th><th>Action</th></tr></thead>
+              <thead><tr><th>SKU</th><th>Flavour (EN / BN)</th><th>Status</th><th>Pack / MRP</th><th>Dist (68%)</th><th>Media</th><th>Action</th></tr></thead>
               <tbody>
                 ${list.map(function (s) {
                   return `<tr>
                     <td><strong>${U.escapeHtml(s.sku_id)}</strong></td>
-                    <td><div>${U.escapeHtml(s.name_en)}</div><div class="bn-text" style="font-size:0.8rem; color:var(--brand-gold);">${U.escapeHtml(s.name_bn)}</div></td>
-                    <td>${U.escapeHtml(s.series)}</td>
+                    <td><div>${U.escapeHtml(s.name_en)}</div><div class="bn-text" style="font-size:0.8rem; color:var(--brand-red);">${U.escapeHtml(s.name_bn)}</div></td>
                     <td>${U.statusBadge(s.status)}</td>
-                    <td class="tabular">${U.escapeHtml(s.pack_size_g)}g</td>
-                    <td class="tabular">${U.formatInr(s.mrp_inr)}</td>
+                    <td class="tabular">${U.escapeHtml(s.pack_size_g)}g · ${U.formatInr(s.mrp_inr)}</td>
                     <td class="tabular">${U.formatInr(s.dist_price_inr)}</td>
-                    <td>${U.escapeHtml(s.shelf_life_days)}d (${U.escapeHtml(s.shelf_type)})</td>
+                    <td>${s.image_url ? '<span class="badge badge-success">Photo ✓</span>' : '<span class="badge badge-warning">No Photo</span>'} ${s.video_url ? '<span class="badge badge-gold">Video ✓</span>' : ''}</td>
                     <td><button type="button" class="btn btn-outline btn-sm js-edit-sku" data-id="${U.escapeHtml(s.sku_id)}">Edit</button></td>
                   </tr>`;
                 }).join('')}
@@ -483,7 +480,7 @@ window.MuriApp = window.MuriApp || {};
     }
 
     function openSkuModal(sku) {
-      const s = sku || { sku_id: '', series: 'ORIGINAL', status: 'ACTIVE_LAUNCH', pack_size_g: 25, mrp_inr: 15, shelf_type: 'DRY_SALTY', shelf_life_days: 60, target_margin_pct: 25, simplicity_score: 7 };
+      const s = sku || { sku_id: '', series: 'ORIGINAL', status: 'ACTIVE_LAUNCH', pack_size_g: 25, mrp_inr: 15, shelf_type: 'DRY_SALTY', shelf_life_days: 60, target_margin_pct: 25, simplicity_score: 7, spice_level: 'CRISPY', image_url: '', video_url: '' };
       U.openModal(sku ? 'Edit SKU ' + s.sku_id : 'Add SKU', `
         <form id="sku-modal-form" class="form-grid">
           <div class="form-grid form-grid-3">
@@ -495,15 +492,16 @@ window.MuriApp = window.MuriApp || {};
             <div class="field"><label>English Name *</label><input id="sk-en" value="${U.escapeHtml(s.name_en)}" required /></div>
             <div class="field"><label>Bengali Name (বাংলা)</label><input id="sk-bn" class="bn-text" value="${U.escapeHtml(s.name_bn)}" /></div>
           </div>
-          <div class="field"><label>Short Flavour Description</label><input id="sk-desc" value="${U.escapeHtml(s.description_en)}" /></div>
+          <div class="field"><label>Customer-Facing Description</label><input id="sk-desc" value="${U.escapeHtml(s.description_en)}" /></div>
           <div class="form-grid form-grid-3">
             <div class="field"><label>Pack Size (g)</label><select id="sk-pack">${[20, 25, 30, 40, 100].map(function (v) { return `<option value="${v}" ${Number(s.pack_size_g) === v ? 'selected' : ''}>${v}g</option>`; }).join('')}</select></div>
             <div class="field"><label>MRP (₹) *</label><input id="sk-mrp" type="number" step="0.5" value="${U.escapeHtml(s.mrp_inr)}" required /></div>
             <div class="field"><label>Dist Price (68%)</label><input id="sk-dist" readonly value="${U.formatInr(Number(s.mrp_inr || 0) * 0.68)}" /></div>
           </div>
-          <div class="form-grid form-grid-3">
+          <div class="form-grid form-grid-4">
             <div class="field"><label>Shelf Type</label><select id="sk-type">${['DRY_SALTY', 'JAGGERY', 'FRAGILE'].map(function (v) { return `<option ${s.shelf_type === v ? 'selected' : ''}>${v}</option>`; }).join('')}</select></div>
-            <div class="field"><label>Best-Before (Days)</label><input id="sk-days" type="number" value="${U.escapeHtml(s.shelf_life_days)}" /></div>
+            <div class="field"><label>Best-Before (d)</label><input id="sk-days" type="number" value="${U.escapeHtml(s.shelf_life_days)}" /></div>
+            <div class="field"><label>Taste Tag</label><select id="sk-spice">${['CRISPY', 'SPICY', 'SWEET', 'TANGY', 'MILD'].map(function (v) { return `<option ${(s.spice_level || 'CRISPY') === v ? 'selected' : ''}>${v}</option>`; }).join('')}</select></div>
             <div class="field"><label>Simplicity (1-10)</label><input id="sk-simp" type="number" min="1" max="10" value="${U.escapeHtml(s.simplicity_score || 7)}" /></div>
           </div>
           <div class="form-grid form-grid-4">
@@ -512,7 +510,24 @@ window.MuriApp = window.MuriApp || {};
             <div class="field"><label>Labour ₹/kg</label><input id="sk-lab" type="number" step="0.5" value="${U.escapeHtml(s.default_labour_per_kg_inr || 0)}" /></div>
             <div class="field"><label>Utility ₹/kg</label><input id="sk-util" type="number" step="0.5" value="${U.escapeHtml(s.default_utility_per_kg_inr || 0)}" /></div>
           </div>
-          <button type="submit" class="btn btn-primary">Save SKU Master</button>
+          <div class="card" style="background:var(--brand-yellow-soft); padding:12px;">
+            <strong style="font-size:0.86rem;">Product Photo &amp; Video (Storefront Media)</strong>
+            <div class="form-grid form-grid-2 mt-sm">
+              <div class="field">
+                <label for="sk-photo-file">Upload Pouch Photo (Drive Auto-Host)</label>
+                <input id="sk-photo-file" type="file" accept="image/*" />
+              </div>
+              <div class="field">
+                <label for="sk-img-url">Or Image URL (./assets/mm-01.jpg or https://)</label>
+                <input id="sk-img-url" value="${U.escapeHtml(s.image_url || '')}" placeholder="./assets/mm-01.jpg" />
+              </div>
+            </div>
+            <div class="field mt-sm">
+              <label for="sk-vid-url">Product Video URL (YouTube / YouTube Shorts / Drive / MP4)</label>
+              <input id="sk-vid-url" value="${U.escapeHtml(s.video_url || '')}" placeholder="https://youtube.com/shorts/..." />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="sk-submit-btn">Save SKU Master</button>
         </form>
       `, function () {
         document.getElementById('sk-mrp').oninput = function (e) {
@@ -524,7 +539,16 @@ window.MuriApp = window.MuriApp || {};
         };
         document.getElementById('sku-modal-form').onsubmit = async function (e) {
           e.preventDefault();
+          const saveBtn = document.getElementById('sk-submit-btn');
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Saving SKU...';
           try {
+            const fileEl = document.getElementById('sk-photo-file');
+            let compressed = { base64: '', mimeType: '' };
+            if (fileEl && fileEl.files && fileEl.files[0]) {
+              saveBtn.textContent = 'Uploading Photo to Drive...';
+              compressed = await App.API.compressBillFile(fileEl.files[0]);
+            }
             await App.API.callApi('saveSkuMaster', {
               sku_id: document.getElementById('sk-id').value.trim(),
               series: document.getElementById('sk-series').value,
@@ -536,16 +560,25 @@ window.MuriApp = window.MuriApp || {};
               mrp_inr: Number(document.getElementById('sk-mrp').value),
               shelf_type: document.getElementById('sk-type').value,
               shelf_life_days: Number(document.getElementById('sk-days').value),
+              spice_level: document.getElementById('sk-spice').value,
               simplicity_score: Number(document.getElementById('sk-simp').value),
               pouch_cost_inr: Number(document.getElementById('sk-pouch').value),
               sticker_cost_inr: Number(document.getElementById('sk-stick').value),
               default_labour_per_kg_inr: Number(document.getElementById('sk-lab').value),
-              default_utility_per_kg_inr: Number(document.getElementById('sk-util').value)
+              default_utility_per_kg_inr: Number(document.getElementById('sk-util').value),
+              image_url: document.getElementById('sk-img-url').value.trim(),
+              video_url: document.getElementById('sk-vid-url').value.trim(),
+              imageFileBase64: compressed.base64,
+              imageMimeType: compressed.mimeType
             });
             U.closeModal();
             U.toast('SKU saved!', 'info');
             renderMasters(root, user);
-          } catch (err) { U.toast(err.message, 'error'); }
+          } catch (err) {
+            U.toast(err.message, 'error');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save SKU Master';
+          }
         };
       });
     }
@@ -726,7 +759,7 @@ window.MuriApp = window.MuriApp || {};
       </div>
 
       ${(bundle.lowStockAlerts.length > 0 || bundle.capExceededAlerts.length > 0) ? `
-        <div class="card mb-md" style="background:var(--brand-gold-soft); border-color:var(--brand-gold);">
+        <div class="card mb-md" style="background:var(--brand-yellow-soft); border-color:var(--brand-black);">
           ${bundle.lowStockAlerts.length > 0 ? `<div><strong>Reorder Needed:</strong> ${bundle.lowStockAlerts.map(function (i) { return U.escapeHtml(i.name_en) + ' (' + i.current_stock + i.unit + ')'; }).join(', ')}</div>` : ''}
           ${bundle.capExceededAlerts.length > 0 ? `<div><strong>2-Week Cap Exceeded:</strong> ${bundle.capExceededAlerts.map(function (i) { return U.escapeHtml(i.name_en); }).join(', ')}</div>` : ''}
         </div>
@@ -885,7 +918,7 @@ window.MuriApp = window.MuriApp || {};
         <button type="button" class="btn btn-outline btn-sm" id="export-costing-csv">Export Costing CSV</button>
       </div>
 
-      <div class="card mb-md" style="background:var(--brand-gold-soft); border-color:var(--brand-gold);">
+      <div class="card mb-md" style="background:var(--brand-yellow-soft); border-color:var(--brand-black);">
         <strong>Cost Verification Rule:</strong> ${U.escapeHtml(report.legacyDiscrepancyNotice)}
       </div>
 
