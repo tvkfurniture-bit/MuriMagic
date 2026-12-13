@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,13 +25,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare static site directory
+        id: site_dir
+        shell: bash
+        run: |
+          if [ -d "./frontend" ] && [ -f "./frontend/index.html" ]; then
+            echo "Found ./frontend/index.html — publishing ./frontend"
+            echo "path=./frontend" >> "$GITHUB_OUTPUT"
+          elif [ -f "./index.html" ]; then
+            echo "Found root ./index.html — staging safe static assets into ./_site"
+            mkdir -p ./_site
+            cp ./index.html ./_site/
+            [ -f ./manifest.json ] && cp ./manifest.json ./_site/
+            [ -f ./sw.js ] && cp ./sw.js ./_site/
+            [ -d ./css ] && cp -r ./css ./_site/
+            [ -d ./js ] && cp -r ./js ./_site/
+            echo "path=./_site" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Could not find frontend/index.html or root index.html in this repository."
+            exit 1
+          fi
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Upload frontend artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./frontend
+          path: ${{ steps.site_dir.outputs.path }}
 
       - name: Deploy to GitHub Pages
         id: deployment
