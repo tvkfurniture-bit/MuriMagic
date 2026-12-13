@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MURI MAGIC & MuriOps — Application Router, Header/Footer & Offline Controller
+ * MURI MAGIC & MuriOps — Application Router, B2C Header/Footer & Cart Sync
  * File: frontend/js/app.js
  * Depends on: config.js, api.js, ui.js, publicViews.js, erpCoreViews.js, erpOpsViews.js
  * ============================================================================
@@ -28,6 +28,12 @@ window.MuriApp = window.MuriApp || {};
     }
   }
 
+  function updateCartBadge() {
+    const el = document.getElementById('hdr-cart-count');
+    if (!el || !App.Cart) return;
+    el.textContent = String(App.Cart.getCartCount());
+  }
+
   function updateOfflineBar() {
     const bar = document.getElementById('offline-sync-bar');
     if (!bar) return;
@@ -51,12 +57,8 @@ window.MuriApp = window.MuriApp || {};
         btn.disabled = true;
         btn.textContent = 'Syncing...';
         const res = await App.API.syncOfflineQueue();
-        if (res.synced > 0) {
-          U.toast('Synced ' + res.synced + ' offline entries!', 'info');
-        }
-        if (res.failed > 0) {
-          U.toast(res.failed + ' entry failed to sync. Check connection.', 'warning');
-        }
+        if (res.synced > 0) U.toast('Synced ' + res.synced + ' offline entries!', 'info');
+        if (res.failed > 0) U.toast(res.failed + ' entry failed to sync. Check connection.', 'warning');
         updateOfflineBar();
         if (res.synced > 0) handleRoute();
       };
@@ -68,31 +70,31 @@ window.MuriApp = window.MuriApp || {};
     if (!header) return;
     const user = session ? session.user : null;
     const isErpUser = user && (user.role === 'ADMIN' || user.role === 'HELPER');
+    const cartCount = App.Cart ? App.Cart.getCartCount() : 0;
 
+    // Pure B2C E-Commerce Top Navigation
     const links = [
       { href: '#/', label: 'Home' },
       { href: '#/flavours', label: 'Flavours' },
-      { href: '#/kirana-partners', label: 'Kirana Partners' },
-      { href: '#/about', label: 'Batch Check' },
-      { href: '#/portal', label: 'Portal & Feedback' },
+      { href: '#/about', label: 'Our Story' },
+      { href: '#/portal', label: 'Reviews' },
       { href: '#/contact', label: 'Contact' }
     ];
 
     let authButtons = '';
     if (!user) {
       authButtons = `
-        ${!App.CONFIG.isGasConfigured() ? '<button type="button" class="btn btn-rose btn-sm" id="hdr-connect-btn">Setup API</button>' : ''}
+        ${!App.CONFIG.isGasConfigured() ? '<button type="button" class="btn btn-gold btn-sm" id="hdr-connect-btn">Setup API</button>' : ''}
         <a href="#/login" class="btn btn-outline btn-sm">Sign In</a>
-        <a href="#/flavours" class="btn btn-primary btn-sm">Order Snacks</a>
       `;
     } else if (isErpUser) {
       authButtons = `
-        <a href="#/erp/dashboard" class="btn btn-primary btn-sm">MuriOps ERP</a>
+        <a href="#/erp/dashboard" class="btn btn-dark btn-sm">MuriOps</a>
         <button type="button" class="btn btn-outline btn-sm" id="hdr-logout-btn">Logout</button>
       `;
     } else {
       authButtons = `
-        <a href="#/portal" class="btn btn-primary btn-sm">My Portal</a>
+        <a href="#/portal" class="btn btn-outline btn-sm">My Orders</a>
         <button type="button" class="btn btn-outline btn-sm" id="hdr-logout-btn">Logout</button>
       `;
     }
@@ -113,6 +115,10 @@ window.MuriApp = window.MuriApp || {};
           }).join('')}
         </nav>
         <div class="nav-actions">
+          <button type="button" class="cart-trigger-btn" id="hdr-cart-btn" aria-label="Open Snack Bag">
+            ${App.ICONS.cart()}
+            <span class="cart-count-pill" id="hdr-cart-count">${cartCount}</span>
+          </button>
           ${authButtons}
           <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
         </div>
@@ -121,10 +127,17 @@ window.MuriApp = window.MuriApp || {};
         ${links.map(function (l) {
           return `<a class="nav-link" href="${l.href}">${U.escapeHtml(l.label)}</a>`;
         }).join('')}
-        ${isErpUser ? '<a class="nav-link" href="#/erp/dashboard">MuriOps ERP Dashboard</a>' : ''}
-        ${!user ? '<a class="nav-link" href="#/login">Sign In / Founder Setup</a>' : ''}
+        ${isErpUser ? '<a class="nav-link" href="#/erp/dashboard">MuriOps Dashboard</a>' : ''}
+        ${!user ? '<a class="nav-link" href="#/login">Sign In / Account</a>' : ''}
       </div>
     `;
+
+    const cartBtn = document.getElementById('hdr-cart-btn');
+    if (cartBtn && App.Cart) {
+      cartBtn.onclick = function () {
+        App.Cart.openCartDrawer(appState.ping && appState.ping.settings);
+      };
+    }
 
     const toggle = document.getElementById('mobile-menu-toggle');
     const drawer = document.getElementById('mobile-drawer');
@@ -164,42 +177,52 @@ window.MuriApp = window.MuriApp || {};
 
     footer.classList.remove('hidden');
     const settings = (appState.ping && appState.ping.settings) || {};
-    const waHref = U.buildWhatsAppLink(settings.whatsappNumber || App.CONFIG.SOCIAL_LINKS.whatsappFallback, 'Namaskar Muri Magic! I would like to enquire about snacks.');
+    const waHref = U.buildWhatsAppLink(settings.whatsappNumber || App.CONFIG.SOCIAL_LINKS.whatsappFallback, 'Namaskar Muri Magic! I would like to order snacks.');
+    const fssaiLabel = U.formatFssaiLabel(settings.fssaiNumber);
 
     footer.innerHTML = `
       <div class="container">
         <div class="footer-grid">
           <div>
-            <div class="font-display" style="font-size:1.25rem; font-weight:800; color:#FEF9E7;">MURI MAGIC</div>
-            <div class="tagline-italic" style="color:#F48BA6; margin-bottom:10px;">Crunch Light, Snack Bright</div>
-            <p style="font-size:0.86rem; color:#D5E3DF; margin:0 0 8px;">
+            <div class="font-display" style="font-size:1.3rem; font-weight:800; color:#FFC700;">MURI MAGIC</div>
+            <div class="tagline-italic" style="color:#FFFFFF; margin-bottom:10px;">Crunch Light, Snack Bright</div>
+            <p style="font-size:0.86rem; color:#D4D4D8; margin:0 0 8px;">
               Muri Magic Foods · Kolkata, West Bengal, India.<br/>
-              Small 1 kg batches · 45-min cooling verified · ${U.escapeHtml(settings.fssaiNumber || 'FSSAI Basic Reg')}.
+              Slow-roasted artisanal puffed rice snacks · ${U.escapeHtml(fssaiLabel)}.
             </p>
             <div class="social-row">
-              <a class="social-icon-btn" href="${U.escapeHtml(App.CONFIG.SOCIAL_LINKS.instagram)}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">IG</a>
-              <a class="social-icon-btn" href="${U.escapeHtml(App.CONFIG.SOCIAL_LINKS.facebook)}" target="_blank" rel="noopener noreferrer" aria-label="Facebook">FB</a>
-              <a class="social-icon-btn" href="${U.escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">WA</a>
+              <a class="social-icon-btn" href="${U.escapeHtml(App.CONFIG.SOCIAL_LINKS.instagram)}" target="_blank" rel="noopener noreferrer" aria-label="Muri Magic Instagram">
+                ${App.ICONS.instagram()}
+              </a>
+              <a class="social-icon-btn" href="${U.escapeHtml(App.CONFIG.SOCIAL_LINKS.facebook)}" target="_blank" rel="noopener noreferrer" aria-label="Muri Magic Facebook">
+                ${App.ICONS.facebook()}
+              </a>
+              <a class="social-icon-btn" href="${U.escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" aria-label="Muri Magic WhatsApp">
+                ${App.ICONS.whatsapp()}
+              </a>
+              <a class="social-icon-btn" href="${U.escapeHtml(App.CONFIG.SOCIAL_LINKS.youtube)}" target="_blank" rel="noopener noreferrer" aria-label="Muri Magic YouTube">
+                ${App.ICONS.youtube()}
+              </a>
             </div>
           </div>
           <div>
-            <h4 style="color:#FEF9E7;">Snacks</h4>
+            <h4 style="color:#FFC700;">Shop Snacks</h4>
             <div class="grid" style="gap:6px;">
-              <a href="#/flavours">Launch Flavours</a>
-              <a href="#/about">Verify Batch Freshness</a>
-              <a href="#/portal">Rate a Pouch</a>
+              <a href="#/flavours">All Flavours</a>
+              <a href="#/portal">Customer Reviews</a>
+              <a href="#/login">My Orders</a>
             </div>
           </div>
           <div>
-            <h4 style="color:#FEF9E7;">Partners &amp; ERP</h4>
+            <h4 style="color:#FFC700;">Wholesale &amp; Tools</h4>
             <div class="grid" style="gap:6px;">
-              <a href="#/kirana-partners">Kirana Consignment (32%)</a>
-              <a href="#/login">Customer / Staff Login</a>
-              <a href="#/erp/dashboard">MuriOps Command</a>
+              <a href="#/kirana-partners">Kirana Retail Partners</a>
+              <a href="#/about">Verify Pouch Batch</a>
+              <a href="#/erp/dashboard">Staff Portal</a>
             </div>
           </div>
           <div>
-            <h4 style="color:#FEF9E7;">Legal &amp; Support</h4>
+            <h4 style="color:#FFC700;">Legal &amp; Care</h4>
             <div class="grid" style="gap:6px;">
               <a href="#/contact">Contact Us</a>
               <a href="#/privacy">Privacy Policy</a>
@@ -207,9 +230,9 @@ window.MuriApp = window.MuriApp || {};
             </div>
           </div>
         </div>
-        <div style="border-top:1px solid rgba(255,255,255,0.14); margin-top:26px; padding-top:14px; font-size:0.8rem; color:#B9CEC8; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-          <span>© ${new Date().getFullYear()} Muri Magic Foods. All rights reserved.</span>
-          <span>Powered by MuriOps Lean ERP on Google Workspace Free Stack</span>
+        <div style="border-top:1px solid #27272A; margin-top:26px; padding-top:14px; font-size:0.8rem; color:#A1A1AA; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <span>© ${new Date().getFullYear()} Muri Magic Foods, Kolkata. All rights reserved.</span>
+          <span>Made Fresh in Small Batches · ${U.escapeHtml(fssaiLabel)}</span>
         </div>
       </div>
     `;
@@ -236,7 +259,7 @@ window.MuriApp = window.MuriApp || {};
 
     if (isErpRoute) {
       if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'HELPER')) {
-        U.toast('Please sign in with Founder or Helper credentials to access MuriOps ERP.', 'warning');
+        U.toast('Please sign in with Founder or Helper credentials to access MuriOps.', 'warning');
         window.location.hash = '#/login';
         return;
       }
@@ -261,7 +284,7 @@ window.MuriApp = window.MuriApp || {};
     if (normPath === '/kirana-partners') return App.PublicViews.renderKiranaPartners(root);
     if (normPath === '/about') return App.PublicViews.renderAbout(root);
     if (normPath === '/portal' || normPath === '/p') return App.PublicViews.renderPortal(root, queryStr);
-    if (normPath === '/contact') return App.PublicViews.renderContact(root);
+    if (normPath === '/contact') return App.PublicViews.renderContact(root, appState);
     if (normPath === '/privacy') return App.PublicViews.renderLegal(root, 'privacy');
     if (normPath === '/terms') return App.PublicViews.renderLegal(root, 'terms');
     if (normPath === '/login') return App.PublicViews.renderLogin(root, appState, queryStr);
@@ -273,17 +296,17 @@ window.MuriApp = window.MuriApp || {};
     if (App.CONFIG.isGasConfigured()) {
       try {
         appState.ping = await App.API.callApi('ping', {}, { cacheKey: 'ping' });
-      } catch (e) {
-        // Non-fatal: views handle offline/cached fallback cleanly
-      }
+      } catch (e) { /* non-fatal */ }
     }
     updateConnectionStatus();
     updateOfflineBar();
+    updateCartBadge();
     handleRoute();
   }
 
   App.refreshApp = refreshApp;
   App.updateOfflineBar = updateOfflineBar;
+  App.updateCartBadge = updateCartBadge;
   App.onSessionExpired = function () {
     U.toast('Session expired. Please sign in again.', 'warning');
     window.location.hash = '#/login';
@@ -310,7 +333,10 @@ window.MuriApp = window.MuriApp || {};
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') U.closeModal();
+    if (e.key === 'Escape') {
+      U.closeModal();
+      if (App.Cart) App.Cart.closeCartDrawer();
+    }
   });
 
   document.addEventListener('DOMContentLoaded', function () {
