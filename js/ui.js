@@ -233,15 +233,22 @@ window.MuriApp = window.MuriApp || {};
     return res.slice(data.length);
   }
 
-  // Format info bits for EC Level L (01) and Mask 0..7
   const FORMAT_INFO_L = [
     0x77C4, 0x72F3, 0x7DAA, 0x789D, 0x662F, 0x6318, 0x6C41, 0x6976
   ];
 
+  function encodeUtf8Bytes(str) {
+    if (typeof TextEncoder !== 'undefined') {
+      return Array.from(new TextEncoder().encode(String(str || '')));
+    }
+    const raw = unescape(encodeURIComponent(String(str || '')));
+    const out = [];
+    for (let i = 0; i < raw.length; i++) out.push(raw.charCodeAt(i));
+    return out;
+  }
+
   function renderQrSvg(text, pixelSize) {
-    const utf8 = unescape(encodeURIComponent(String(text || '')));
-    const bytes = [];
-    for (let i = 0; i < utf8.length; i++) bytes.push(utf8.charCodeAt(i));
+    const bytes = encodeUtf8Bytes(text);
 
     let ver = 1;
     while (ver <= 5 && bytes.length + 2 > QR_SPEC[ver].dataBytes) ver++;
@@ -331,7 +338,7 @@ window.MuriApp = window.MuriApp || {};
       }
     }
 
-    // Reserve format & dark module
+    // Reserve format strips & mandatory fixed dark module (N - 8, 8)
     setFunc(N - 8, 8, true);
     for (let i = 0; i <= 8; i++) {
       if (i !== 6) {
@@ -365,16 +372,20 @@ window.MuriApp = window.MuriApp || {};
       up = !up;
     }
 
-    // Write Format Info (EC-L, Mask 0)
+    // Write ISO/IEC 18004 Format Info (EC-L, Mask 0)
     const fmt = FORMAT_INFO_L[maskId];
     for (let i = 0; i < 15; i++) {
       const bit = (fmt >> i) & 1;
+
+      // Horizontal strip along row 8
       if (i < 6) mod[8][i] = bit;
       else if (i < 8) mod[8][i + 1] = bit;
       else mod[8][N - 15 + i] = bit;
 
-      if (i < 8) mod[N - 1 - i][8] = bit;
-      else if (i < 9) mod[7][8] = bit;
+      // Vertical strip along column 8 (preserving fixed dark module at N - 8, 8)
+      if (i < 7) mod[N - 1 - i][8] = bit;
+      else if (i === 7) mod[8][8] = bit;
+      else if (i === 8) mod[7][8] = bit;
       else mod[14 - i][8] = bit;
     }
 
