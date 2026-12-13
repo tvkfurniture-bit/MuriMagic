@@ -499,7 +499,7 @@ window.MuriApp = window.MuriApp || {};
               </div>
               <div class="card">
                 <h4 class="title-gold">Weekly Count &amp; Settlement</h4>
-                <p style="font-size:0.9rem; margin:0; color:var(--text-secondary);">Our route team visits weekly, counts unsold pouches (` + '`Sold = Placed − Remaining`' + `), collects cash for sold units only, and restocks fresh batches.</p>
+                <p style="font-size:0.9rem; margin:0; color:var(--text-secondary);">Our route team visits weekly, counts unsold pouches (<code>Sold = Placed − Remaining</code>), collects cash for sold units only, and restocks fresh batches.</p>
               </div>
               <div class="card">
                 <h4 class="title-gold">1-Week Credit Cap Discipline</h4>
@@ -833,7 +833,7 @@ window.MuriApp = window.MuriApp || {};
             <p>These terms govern purchases and Kirana consignment placements with <strong>Muri Magic Foods</strong> (Kolkata, West Bengal).</p>
             <ul>
               <li><strong>Direct Orders:</strong> B2C orders via WhatsApp, Instagram, Facebook, or Web are billed at printed MRP.</li>
-              <li><strong>Kirana Consignment:</strong> Distributor billing is 68% of MRP (32% retailer margin), reconciled weekly on actual sold packs (` + '`Sold = Placed − Remaining`' + `) with a strict 1-week credit cap.</li>
+              <li><strong>Kirana Consignment:</strong> Distributor billing is 68% of MRP (32% retailer margin), reconciled weekly on actual sold packs (<code>Sold = Placed − Remaining</code>) with a strict 1-week credit cap.</li>
               <li><strong>Freshness Guarantee:</strong> Always check Best-Before dates (45–60 days standard; 25 days fragile flavours). Do not consume if pouch seal is broken.</li>
             </ul>
           `}
