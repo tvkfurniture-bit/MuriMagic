@@ -365,7 +365,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   /**
-   * Mounts the dynamic, interactive Hero Flavour Carousel Stage
+   * Mounts the dynamic, interactive Hero Flavour Carousel Stage (High-Contrast, Fully Contained)
    */
   function mountDynamicHeroStage(skus) {
     clearHeroTimer();
@@ -384,8 +384,8 @@ window.MuriApp = window.MuriApp || {};
     function renderStage() {
       const cur = list[activeIdx] || list[0];
       const hasPhoto = Boolean(cur.image_url);
-      const mediaContent = hasPhoto
-        ? `<img class="hero-real-photo" src="${U.escapeHtml(cur.image_url)}" alt="${U.escapeHtml(cur.name_en)}" />`
+      const mediaVisual = hasPhoto
+        ? `<img class="hero-real-photo" src="${U.escapeHtml(cur.image_url)}" alt="${U.escapeHtml(cur.name_en)}" loading="eager" onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='block';}" /><div style="display:none;">${App.ILLUSTRATIONS.studioPouchSvg(cur)}</div>`
         : App.ILLUSTRATIONS.studioPouchSvg(cur);
 
       stageEl.innerHTML = `
@@ -399,13 +399,13 @@ window.MuriApp = window.MuriApp || {};
           </div>
 
           <div class="hero-stage-media">
-            ${mediaContent}
+            ${mediaVisual}
           </div>
 
           <div class="hero-stage-footer">
             <div>
-              <div style="font-weight:800; font-size:1.05rem; color:#111111;">${U.escapeHtml(cur.name_en)}</div>
-              <div class="bn-text title-gold" style="font-size:0.88rem;">${U.escapeHtml(cur.name_bn || '')}</div>
+              <div class="hero-stage-flavour-name">${U.escapeHtml(cur.name_en)}</div>
+              <div class="hero-stage-flavour-bn">${U.escapeHtml(cur.name_bn || '')}</div>
             </div>
             <div class="flex items-center gap-xs">
               <button type="button" class="btn btn-primary btn-sm" id="hero-stage-add-btn">+ Add to Bag</button>
@@ -525,7 +525,7 @@ window.MuriApp = window.MuriApp || {};
               <span class="trust-chip">Fast Kolkata Delivery</span>
             </div>
           </div>
-          <!-- Live Dynamic Interactive Hero Flavour Stage -->
+          <!-- Live Dynamic Interactive Hero Flavour Stage (Fully Scoped) -->
           <div id="hero-stage-card"></div>
         </div>
       </section>
