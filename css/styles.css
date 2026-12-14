@@ -1345,3 +1345,20 @@ table.data-table th, table.data-table td { padding: 10px; }
   .mobile-drawer { display: none !important; }
   .erp-mobile-bar { display: none !important; }
 }
+
+/* Update inside frontend/css/styles.css around product card action buttons */
+
+.product-card .flex.gap-xs.mt-md {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.product-card .btn {
+  flex: 1 1 0;
+  min-height: 38px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
