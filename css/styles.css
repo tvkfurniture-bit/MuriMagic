@@ -372,7 +372,7 @@ h1, h2, h3, h4, .font-display {
 }
 
 /* ============================================================================
-   HERO SECTION & DYNAMIC CAROUSEL STAGE (High-Contrast & Fully Contained)
+   HERO SECTION & DYNAMIC CAROUSEL STAGE
    ============================================================================ */
 
 .hero-snack-wrap {
@@ -535,34 +535,73 @@ h1, h2, h3, h4, .font-display {
   font-size: 0.9rem;
 }
 
-.hero-stage-tabs {
+/* ============================================================================
+   NEW HERO CONTROLS (Capped at 5 Spotlights — Replaces 54-Button Wall)
+   ============================================================================ */
+
+.hero-stage-controls {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 10px;
+  padding-top: 4px;
 }
 
-.hero-tab-btn {
-  border: 1.5px solid #D4D4D8;
+.hero-ctrl-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--brand-black);
   background: var(--surface-white);
-  color: var(--text-secondary);
-  border-radius: var(--radius-pill);
-  padding: 6px 12px;
-  font-family: var(--font-body);
-  font-size: 0.78rem;
-  font-weight: 700;
+  color: var(--brand-black);
+  font-weight: 800;
+  font-size: 0.8rem;
   cursor: pointer;
+  display: grid;
+  place-items: center;
   transition: all var(--transition);
 }
 
-.hero-tab-btn:hover {
-  border-color: var(--brand-black);
-  color: var(--brand-black);
+.hero-ctrl-btn:hover {
+  background: var(--brand-black);
+  color: var(--brand-yellow);
 }
 
-.hero-tab-btn.active {
-  background: var(--brand-black);
-  border-color: var(--brand-black);
-  color: var(--brand-yellow);
+.hero-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-dot-btn {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--brand-black);
+  background: #E4E4E7;
+  cursor: pointer;
+  padding: 0;
+  transition: all var(--transition);
+}
+
+.hero-dot-btn.active {
+  width: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-red);
+  border-color: var(--brand-red);
+}
+
+.hero-explore-all-link {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--brand-black);
+  text-decoration: underline;
+  margin-left: auto;
+}
+.hero-explore-all-link:hover {
+  color: var(--brand-red);
 }
 
 /* Product Cards & Media Stage */
