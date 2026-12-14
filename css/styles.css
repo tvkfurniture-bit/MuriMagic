@@ -1200,23 +1200,48 @@ h3 {
 .brand-wordmark {
   display: flex;
   flex-direction: column;
-  line-height: 1.05;
-  white-space: nowrap; /* <-- Prevents text from breaking into vertical lines */
-}
-
-.brand-wordmark span {
-  font-size: 0.68rem; /* <-- Slightly smaller on mobile so it fits perfectly */
-  color: var(--brand-red);
-  font-weight: 750;
+  line-height: 1.1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .brand-wordmark strong {
-  font-size: clamp(0.88rem, 4vw, 1.2rem);
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 4.5vw, 1.2rem);
+  font-weight: 800;
+  color: var(--brand-black);
   white-space: nowrap;
+  letter-spacing: -0.02em;
 }
 
 .brand-wordmark span {
-  font-size: 0.65rem;
+  font-size: clamp(0.58rem, 2.5vw, 0.72rem);
+  color: var(--brand-red);
+  font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 380px) {
+  .nav-bar {
+    gap: 6px;
+    padding: 0 4px;
+  }
+  
+  .brand-logo {
+    gap: 6px;
+  }
+
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    font-size: 0.95rem;
+  }
+
+  .cart-trigger-btn {
+    padding: 0 10px;
+    font-size: 0.8rem;
+  }
 }
 
 .nav-actions {
