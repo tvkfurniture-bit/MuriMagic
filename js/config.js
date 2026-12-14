@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MURI MAGIC & MuriOps — Frontend Config, Snack Illustrations & Vector Icons
+ * MURI MAGIC & MuriOps — Frontend Config, Dynamic Snack Visuals & Icons
  * File: frontend/js/config.js
  * ============================================================================
  */
@@ -14,7 +14,7 @@ window.MuriApp = window.MuriApp || {};
    * Paste your deployed Google Apps Script Web App URL below before publishing
    * to GitHub Pages (e.g. 'https://script.google.com/macros/s/AKfycb.../exec').
    */
-  const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzKoOwXuZc3wqXecmppd5NCEnBg59z5Hl6SJWdopYVCynSdwvQJczrCY0Pnohay9ZCFPw/exec';
+  const DEFAULT_GAS_WEBAPP_URL = 'REPLACE_WITH_YOUR_DEPLOYED_GAS_WEBAPP_EXEC_URL';
 
   App.CONFIG = {
     BRAND_NAME: 'Muri Magic',
@@ -37,7 +37,6 @@ window.MuriApp = window.MuriApp || {};
       }
     },
 
-    // Configurable Social Destinations (replace with your live handles)
     SOCIAL_LINKS: {
       instagram: 'https://www.instagram.com/',
       facebook: 'https://www.facebook.com/',
@@ -59,9 +58,6 @@ window.MuriApp = window.MuriApp || {};
     }
   };
 
-  /**
-   * Crisp Vector SVG Icons (Replaces plain text IG / FB / WA badges)
-   */
   App.ICONS = {
     cart: function () {
       return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>`;
@@ -80,64 +76,67 @@ window.MuriApp = window.MuriApp || {};
     }
   };
 
-  /**
-   * Snack-Category Vector Visuals (Yellow / Black / Red, zero overlapping elements)
-   */
+  function safeSvgText(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
   App.ILLUSTRATIONS = {
-    heroShowcase: function () {
+    /**
+     * Studio-lit pouch visual tailored dynamically to any active SKU (when real photo not yet uploaded).
+     */
+    studioPouchSvg: function (sku) {
+      const s = sku || { name_en: 'Signature Crunch', name_bn: 'খাঁটি কলকাতা স্বাদ', pack_size_g: 25, mrp_inr: 15, shelf_type: 'DRY_SALTY' };
+      let bandColor = '#D9232E';
+      if (s.shelf_type === 'JAGGERY') bandColor = '#92400E';
+      else if (s.shelf_type === 'FRAGILE') bandColor = '#15803D';
+
+      const title = safeSvgText(String(s.name_en || 'Muri Magic').slice(0, 20));
+      const bn = safeSvgText(String(s.name_bn || 'খাঁটি কলকাতা স্বাদ').slice(0, 22));
+      const meta = safeSvgText((s.pack_size_g || 25) + 'g · MRP ₹' + (s.mrp_inr || 15));
+
       return `
-        <svg viewBox="0 0 460 360" width="100%" role="img" aria-label="Muri Magic crispy roasted puffed rice pouch showcase">
-          <!-- Outer Yellow & Red Dynamic Backdrop -->
-          <rect x="12" y="12" width="436" height="336" rx="26" fill="#FFC700"/>
-          <circle cx="365" cy="95" r="82" fill="#D9232E" opacity="0.16"/>
-          <circle cx="95" cy="275" r="70" fill="#111111" opacity="0.08"/>
+        <svg viewBox="0 0 260 205" width="230" height="182" class="hero-stage-visual-float" role="img" aria-label="${title} snack pouch">
+          <defs>
+            <linearGradient id="pouchBodyGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="100%" stop-color="#F4F4F5"/>
+            </linearGradient>
+            <filter id="softShadow" x="-15%" y="-10%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#111111" flood-opacity="0.22"/>
+            </filter>
+          </defs>
+          <!-- Floating Crisp Muri Particles Outside Pouch -->
+          <ellipse cx="30" cy="64" rx="10" ry="5" fill="#D97706" opacity="0.65" transform="rotate(-24 30 64)"/>
+          <ellipse cx="232" cy="82" rx="11" ry="5.5" fill="#B45309" opacity="0.6" transform="rotate(20 232 82)"/>
+          <circle cx="38" cy="148" r="4" fill="#D9232E" opacity="0.65"/>
+          <circle cx="224" cy="144" r="4" fill="#15803D" opacity="0.65"/>
 
-          <!-- Top-Left Unobstructed Crunch Badge -->
-          <rect x="28" y="28" width="170" height="32" rx="16" fill="#111111"/>
-          <circle cx="46" cy="44" r="5" fill="#FFC700"/>
-          <text x="58" y="48" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="800" fill="#FFC700">ROASTED LIGHT · ZERO FRY</text>
+          <!-- Stand-Up Snack Pouch -->
+          <g filter="url(#softShadow)">
+            <path d="M62,10 L198,10 L212,182 C212,191 203,196 192,196 L68,196 C57,196 48,191 48,182 Z"
+                  fill="url(#pouchBodyGrad)" stroke="#111111" stroke-width="3"/>
+            <line x1="60" y1="24" x2="200" y2="24" stroke="#D9232E" stroke-width="2" stroke-dasharray="5 3"/>
 
-          <!-- Top-Right Price Starburst Pill -->
-          <rect x="312" y="28" width="120" height="32" rx="16" fill="#D9232E"/>
-          <text x="372" y="48" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="800" fill="#FFFFFF">PACKS ₹10 – ₹25</text>
+            <!-- Visible Roasted Grains at Bottom -->
+            <ellipse cx="84" cy="166" rx="11" ry="5.5" fill="#F59E0B" transform="rotate(-15 84 166)"/>
+            <ellipse cx="114" cy="174" rx="12" ry="6" fill="#D97706" transform="rotate(12 114 174)"/>
+            <ellipse cx="144" cy="168" rx="11" ry="5.5" fill="#FBBF24" transform="rotate(-10 144 168)"/>
+            <ellipse cx="172" cy="174" rx="11" ry="5.5" fill="#D97706" transform="rotate(18 172 174)"/>
+            <circle cx="128" cy="160" r="2.5" fill="#D9232E"/>
+            <circle cx="156" cy="178" r="2.5" fill="#15803D"/>
 
-          <!-- Central Stand-Up Snack Pouch (Zero Overlapping Elements!) -->
-          <g transform="translate(145, 76)">
-            <path d="M20,10 L150,10 L166,238 C166,250 156,256 144,256 L26,256 C14,256 4,250 4,238 Z"
-                  fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
-            <line x1="18" y1="28" x2="152" y2="28" stroke="#D9232E" stroke-width="2.5" stroke-dasharray="6 4"/>
-
-            <!-- Golden Puffed Rice Grains Visible in Pouch Window -->
-            <ellipse cx="44" cy="218" rx="12" ry="6.5" fill="#F59E0B" transform="rotate(-18 44 218)"/>
-            <ellipse cx="72" cy="230" rx="13" ry="7" fill="#D97706" transform="rotate(14 72 230)"/>
-            <ellipse cx="102" cy="222" rx="12" ry="6.5" fill="#FBBF24" transform="rotate(-10 102 222)"/>
-            <ellipse cx="128" cy="230" rx="12" ry="6.5" fill="#D97706" transform="rotate(20 128 230)"/>
-            <ellipse cx="56" cy="202" rx="11" ry="6" fill="#FCD34D" transform="rotate(8 56 202)"/>
-            <ellipse cx="114" cy="204" rx="11" ry="6" fill="#F59E0B" transform="rotate(-16 114 204)"/>
-            <circle cx="84" cy="212" r="3" fill="#D9232E"/>
-            <circle cx="64" cy="236" r="2.5" fill="#15803D"/>
-
-            <!-- Bold Black + Yellow + Red Pouch Label -->
-            <rect x="18" y="48" width="134" height="134" rx="12" fill="#111111"/>
-            <rect x="18" y="48" width="134" height="32" rx="10" fill="#D9232E"/>
-            <text x="85" y="69" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13.5" font-weight="800" fill="#FFFFFF">MURI MAGIC</text>
-            <text x="85" y="102" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="800" fill="#FFC700">Signature Crunch</text>
-            <text x="85" y="121" text-anchor="middle" font-family="Noto Sans Bengali, sans-serif" font-size="11" fill="#FFFFFF">খাঁটি কলকাতা স্বাদ</text>
-            <line x1="34" y1="133" x2="136" y2="133" stroke="#3F3F46" stroke-width="1"/>
-            <text x="85" y="149" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.5" font-style="italic" fill="#E4E4E7">Crunch Light, Snack Bright</text>
-            <rect x="42" y="158" width="86" height="18" rx="9" fill="#FFC700"/>
-            <text x="85" y="170.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="800" fill="#111111">AIR-TIGHT SEAL</text>
+            <!-- Label Card -->
+            <rect x="64" y="38" width="132" height="108" rx="10" fill="#111111"/>
+            <rect x="64" y="38" width="132" height="27" rx="8" fill="${bandColor}"/>
+            <text x="130" y="56" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="800" fill="#FFFFFF">MURI MAGIC</text>
+            <text x="130" y="83" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="800" fill="#FFC700">${title}</text>
+            <text x="130" y="100" text-anchor="middle" font-family="Noto Sans Bengali, sans-serif" font-size="10" fill="#FFFFFF">${bn}</text>
+            <rect x="82" y="114" width="96" height="20" rx="10" fill="#FFC700"/>
+            <text x="130" y="127.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="800" fill="#111111">${meta}</text>
           </g>
-
-          <!-- Clean Side Flavour Pills (No Overlap) -->
-          <rect x="24" y="128" width="108" height="28" rx="14" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
-          <text x="78" y="146" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111111">Gondhoraj Lime</text>
-
-          <rect x="24" y="170" width="108" height="28" rx="14" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
-          <text x="78" y="188" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="700" fill="#111111">Nolen Gur Bite</text>
-
-          <rect x="328" y="148" width="110" height="28" rx="14" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
-          <text x="383" y="166" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="700" fill="#D9232E">Jhal Masala</text>
         </svg>
       `;
     },
