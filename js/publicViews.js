@@ -374,7 +374,6 @@ window.MuriApp = window.MuriApp || {};
     const stageEl = document.getElementById('hero-stage-card');
     if (!stageEl) return;
 
-    // Pick top spotlights (prioritize HERO status if flagged, otherwise first 5)
     const list = (allActiveSkus && allActiveSkus.length > 0)
       ? allActiveSkus.slice(0, 5)
       : [
@@ -389,9 +388,10 @@ window.MuriApp = window.MuriApp || {};
 
     function renderStage() {
       const cur = list[activeIdx] || list[0];
-      const hasPhoto = Boolean(cur.image_url);
-      const mediaVisual = hasPhoto
-        ? `<img class="hero-real-photo" src="${U.escapeHtml(cur.image_url)}" alt="${U.escapeHtml(cur.name_en)}" loading="eager" onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='block';}" /><div style="display:none;">${App.ILLUSTRATIONS.studioPouchSvg(cur)}</div>`
+      const urls = U.extractImageUrls ? U.extractImageUrls(cur) : (cur.image_url ? [cur.image_url] : []);
+      const primaryUrl = urls.length > 0 ? urls[0] : '';
+      const mediaVisual = primaryUrl
+        ? `<img class="hero-real-photo" src="${U.escapeHtml(primaryUrl)}" alt="${U.escapeHtml(cur.name_en)}" loading="eager" onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='block';}" /><div style="display:none;">${App.ILLUSTRATIONS.studioPouchSvg(cur)}</div>`
         : App.ILLUSTRATIONS.studioPouchSvg(cur);
 
       stageEl.innerHTML = `
@@ -419,7 +419,6 @@ window.MuriApp = window.MuriApp || {};
             </div>
           </div>
 
-          <!-- Clean 5-Item Carousel Bar with Total 54 Indicator (Zero Button Wall) -->
           <div class="hero-stage-controls">
             <button type="button" class="hero-ctrl-btn" id="hero-prev-btn" aria-label="Previous flavour">◀</button>
             <div class="hero-dots">
@@ -496,7 +495,6 @@ window.MuriApp = window.MuriApp || {};
     }
 
     const allActiveSkus = (catalog && catalog.activeSkus) || [];
-    // Display top 8 popular flavours on homepage, remaining 46 accessible via Search Catalogue
     const homeGridSkus = allActiveSkus.slice(0, 8);
     const pollFlavours = (catalog && catalog.upcomingPollFlavours) || [];
     const settings = (catalog && catalog.settings) || {};
@@ -825,6 +823,9 @@ window.MuriApp = window.MuriApp || {};
     });
   }
 
+  /**
+   * Product Detail View with Multi-Image Thumbnail Gallery Support
+   */
   async function renderFlavourDetail(root, skuId) {
     clearHeroTimer();
     root.innerHTML = `<div class="container py-xl">${U.skeletonGrid(2)}</div>`;
@@ -851,7 +852,7 @@ window.MuriApp = window.MuriApp || {};
         <a href="#/flavours" class="btn btn-outline btn-sm mb-md">← Back to Flavours</a>
         <div class="card-rose-frame grid grid-2" style="align-items:center;">
           <div>
-            ${U.renderProductMediaHtml(sku)}
+            ${U.renderProductGalleryHtml ? U.renderProductGalleryHtml(sku) : U.renderProductMediaHtml(sku)}
             ${sku.video_url ? `<div class="mt-md">${U.renderVideoPlayerHtml(sku.video_url)}</div>` : ''}
           </div>
           <div>
@@ -893,6 +894,22 @@ window.MuriApp = window.MuriApp || {};
         </div>
       </div>
     `;
+
+    // Interactive Thumbnail Swapper
+    const mainImg = document.getElementById('gallery-main-img');
+    document.querySelectorAll('.js-thumb-btn').forEach(function (btn) {
+      btn.onclick = function () {
+        if (!mainImg) return;
+        const newSrc = btn.getAttribute('data-src');
+        mainImg.src = newSrc;
+        document.querySelectorAll('.js-thumb-btn').forEach(function (b) {
+          b.style.border = '2px solid #D4D4D8';
+          b.style.opacity = '0.75';
+        });
+        btn.style.border = '2px solid var(--brand-red)';
+        btn.style.opacity = '1';
+      };
+    });
 
     document.getElementById('detail-add-cart-btn').onclick = function () {
       addToCart(sku, Number(document.getElementById('detail-qty').value || 1));
