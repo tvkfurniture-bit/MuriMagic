@@ -480,10 +480,10 @@ h1, h2, h3, h4, .font-display {
 
 /* Modern Snack Hero Section */
 .hero-snack-wrap {
-  background: linear-gradient(135deg, #111111 0%, #1F1B18 65%, #3B0D11 100%);
+  background: radial-gradient(circle at 80% 30%, #450A0A 0%, #18181B 48%, #09090B 100%);
   color: #FFFFFF;
   border-bottom: 5px solid var(--brand-yellow);
-  padding: 36px 0 46px;
+  padding: 34px 0 44px;
 }
 
 .hero-grid {
@@ -495,16 +495,16 @@ h1, h2, h3, h4, .font-display {
 
 @media (min-width: 900px) {
   .hero-grid {
-    grid-template-columns: 1.12fr 0.88fr;
-    gap: 40px;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 36px;
   }
 }
 
 .hero-title {
-  font-size: clamp(2.1rem, 4.4vw, 3.4rem);
+  font-size: clamp(2.2rem, 4.5vw, 3.4rem);
   font-weight: 800;
   color: #FFFFFF;
-  line-height: 1.06;
+  line-height: 1.05;
   margin-bottom: 12px;
 }
 
@@ -513,7 +513,7 @@ h1, h2, h3, h4, .font-display {
 }
 
 .hero-subtitle-gold {
-  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  font-size: clamp(1rem, 1.8vw, 1.24rem);
   color: var(--brand-yellow);
   font-weight: 700;
   margin-bottom: 10px;
@@ -544,6 +544,124 @@ h1, h2, h3, h4, .font-display {
   font-size: 0.8rem;
   font-weight: 600;
   color: #FEF9C3;
+}
+
+/* ============================================================================
+   DYNAMIC INTERACTIVE HERO STAGE STYLING
+   ============================================================================ */
+
+.hero-stage {
+  background: radial-gradient(circle at 50% 32%, #FFE566 0%, #FFC700 62%, #EAB308 100%);
+  border: 3px solid #FFC700;
+  border-radius: 24px;
+  padding: 18px;
+  color: var(--brand-black);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-stage-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stage-pill-black {
+  background: var(--brand-black);
+  color: var(--brand-yellow);
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-pill-red {
+  background: var(--brand-red);
+  color: #FFFFFF;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.hero-stage-media {
+  background: rgba(255, 255, 255, 0.88);
+  border: 2px solid var(--brand-black);
+  border-radius: 18px;
+  min-height: 215px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  padding: 12px;
+  animation: fadeSlideIn 0.32s ease;
+}
+
+.hero-stage-media img.hero-real-photo {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.hero-stage-visual-float {
+  animation: floatCrunch 3.4s ease-in-out infinite;
+}
+
+@keyframes floatCrunch {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50% { transform: translateY(-6px) rotate(1deg); }
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0.45; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.hero-stage-footer {
+  margin-top: 12px;
+  background: var(--surface-white);
+  border: 1.5px solid var(--brand-black);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hero-stage-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.hero-tab-btn {
+  border: 1.5px solid var(--brand-black);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--brand-black);
+  border-radius: var(--radius-pill);
+  padding: 5px 11px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.hero-tab-btn.active, .hero-tab-btn:hover {
+  background: var(--brand-black);
+  color: var(--brand-yellow);
 }
 
 /* Product Cards & Media Stage */
