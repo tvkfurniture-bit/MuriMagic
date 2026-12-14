@@ -132,7 +132,7 @@ window.MuriApp = window.MuriApp || {};
                 <div class="field"><label for="chk-name">Your Name *</label><input id="chk-name" required minlength="2" placeholder="e.g., Ananya Chatterjee" /></div>
                 <div class="field"><label for="chk-phone">WhatsApp / Mobile *</label><input id="chk-phone" required minlength="10" placeholder="10-digit number" /></div>
                 <div class="field"><label for="chk-area">Kolkata Delivery Locality *</label><input id="chk-area" required placeholder="e.g., Salt Lake / Ballygunge" /></div>
-                <div class="field"><label for="chk-notes">Order Note (Optional)</label><input id="chk-notes" placeholder="Preferred delivery time or society gate" /></div>
+                <div class="field"><label for="chk-notes">Order Note (Optional)</label><input id="chk-notes" placeholder="Preferred delivery slot or gate note" /></div>
                 <button type="submit" class="btn btn-primary" id="chk-submit-btn">Confirm &amp; Open WhatsApp (${U.formatInr(grandTotal)})</button>
               </form>
             `}
@@ -296,7 +296,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   /**
-   * Product Card: Exactly 2 Buttons ("Buy" & "Details") + Social Share Icons Bar
+   * PRODUCT CARD: Exactly Two Buttons ("Buy" & "Details") + Social Share Text Links
    */
   function renderProductCard(sku) {
     const stockBadge = sku.available_packs > 0
@@ -631,6 +631,25 @@ window.MuriApp = window.MuriApp || {};
       };
     }
 
+    document.querySelectorAll('.js-poll-vote').forEach(function (btn) {
+      btn.onclick = async function () {
+        btn.disabled = true;
+        try {
+          await App.API.callApi('submitPublicFeedback', {
+            sku_id: btn.getAttribute('data-sku'),
+            rating_1_to_5: 5,
+            would_repeat: true,
+            reviewer_name: 'Flavour Voter',
+            comment: '[Next Flavour Vote] ' + btn.getAttribute('data-name')
+          });
+          U.toast('Vote counted for ' + btn.getAttribute('data-name') + '!', 'info');
+        } catch (err) {
+          U.toast(err.message, 'error');
+          btn.disabled = false;
+        }
+      };
+    });
+
     wireCatalogEvents(homeGridSkus);
   }
 
@@ -684,7 +703,7 @@ window.MuriApp = window.MuriApp || {};
             <p class="tagline-italic" style="margin:0;"><span id="cat-results-count">${skus.length} of ${skus.length} flavours</span> available. Mix and match in your snack bag.</p>
           </div>
           <div style="flex: 1 1 280px; max-width: 380px;">
-            <input id="cat-search-input" type="search" placeholder="🔍 Search flavour or spice..." style="width:100%; min-height:44px; padding:0 14px; border:2px solid #111; border-radius:var(--radius-pill); font-family:var(--font-body); font-size:0.92rem;" />
+            <input id="cat-search-input" type="search" placeholder="🔍 Search by flavour, spice, or name..." style="width:100%; min-height:44px; padding:0 14px; border:2px solid #111; border-radius:var(--radius-pill); font-family:var(--font-body); font-size:0.92rem;" />
           </div>
         </div>
 
