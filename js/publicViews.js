@@ -76,7 +76,8 @@ window.MuriApp = window.MuriApp || {};
       U.toast('Connect backend first to load flavours.', 'warning');
       return;
     }
-    skus.forEach(function (sku) {
+    const comboSample = skus.slice(0, 4);
+    comboSample.forEach(function (sku) {
       addToCart(sku, 1);
     });
     openCartDrawer();
@@ -365,21 +366,26 @@ window.MuriApp = window.MuriApp || {};
   }
 
   /**
-   * Mounts the dynamic, interactive Hero Flavour Carousel Stage (High-Contrast, Fully Contained)
+   * Hero Carousel Controller: Shows only 4–5 curated spotlights with clean ◀ Prev / Next ▶
+   * navigation and a total counter — NEVER dumps all 54 buttons into the hero.
    */
-  function mountDynamicHeroStage(skus) {
+  function mountDynamicHeroStage(allActiveSkus) {
     clearHeroTimer();
     const stageEl = document.getElementById('hero-stage-card');
     if (!stageEl) return;
 
-    const list = (skus && skus.length > 0) ? skus : [
-      { sku_id: 'MM-01', name_en: 'Crisp-Bites Classic', name_bn: 'ক্রিস্প-বাইটস ক্লাসিক', pack_size_g: 25, mrp_inr: 10, shelf_type: 'DRY_SALTY', spice_level: 'CRISPY' },
-      { sku_id: 'MM-02', name_en: 'Gondhoraj Lime Muri', name_bn: 'গন্ধরাজ লেবু মুড়ি', pack_size_g: 25, mrp_inr: 15, shelf_type: 'FRAGILE', spice_level: 'TANGY' },
-      { sku_id: 'MM-03', name_en: 'Nolen Gur Crunch', name_bn: 'নলেন গুড় ক্রাঞ্চ', pack_size_g: 30, mrp_inr: 20, shelf_type: 'JAGGERY', spice_level: 'SWEET' },
-      { sku_id: 'MM-04', name_en: 'Jhal Masala Muri', name_bn: 'ঝাল মশলা মুড়ি', pack_size_g: 25, mrp_inr: 15, shelf_type: 'DRY_SALTY', spice_level: 'SPICY' }
-    ];
+    // Pick top spotlights (prioritize HERO status if flagged, otherwise first 5)
+    const list = (allActiveSkus && allActiveSkus.length > 0)
+      ? allActiveSkus.slice(0, 5)
+      : [
+          { sku_id: 'MM-01', name_en: 'Crisp-Bites Classic', name_bn: 'ক্রিস্প-বাইটস ক্লাসিক', pack_size_g: 25, mrp_inr: 10, shelf_type: 'DRY_SALTY', spice_level: 'CRISPY' },
+          { sku_id: 'MM-02', name_en: 'Gondhoraj Lime Muri', name_bn: 'গন্ধরাজ লেবু মুড়ি', pack_size_g: 25, mrp_inr: 15, shelf_type: 'FRAGILE', spice_level: 'TANGY' },
+          { sku_id: 'MM-03', name_en: 'Nolen Gur Crunch', name_bn: 'নলেন গুড় ক্রাঞ্চ', pack_size_g: 30, mrp_inr: 20, shelf_type: 'JAGGERY', spice_level: 'SWEET' },
+          { sku_id: 'MM-04', name_en: 'Jhal Masala Muri', name_bn: 'ঝাল মশলা মুড়ি', pack_size_g: 25, mrp_inr: 15, shelf_type: 'DRY_SALTY', spice_level: 'SPICY' }
+        ];
 
     let activeIdx = 0;
+    const totalCount = (allActiveSkus && allActiveSkus.length > 0) ? allActiveSkus.length : list.length;
 
     function renderStage() {
       const cur = list[activeIdx] || list[0];
@@ -413,11 +419,17 @@ window.MuriApp = window.MuriApp || {};
             </div>
           </div>
 
-          <div class="hero-stage-tabs" aria-label="Select favourite flavour">
-            ${list.map(function (it, idx) {
-              const act = idx === activeIdx ? 'active' : '';
-              return `<button type="button" class="hero-tab-btn ${act}" data-idx="${idx}">${U.escapeHtml(it.name_en)}</button>`;
-            }).join('')}
+          <!-- Clean 5-Item Carousel Bar with Total 54 Indicator (Zero Button Wall) -->
+          <div class="hero-stage-controls">
+            <button type="button" class="hero-ctrl-btn" id="hero-prev-btn" aria-label="Previous flavour">◀</button>
+            <div class="hero-dots">
+              ${list.map(function (it, idx) {
+                const act = idx === activeIdx ? 'active' : '';
+                return `<button type="button" class="hero-dot-btn ${act}" data-idx="${idx}" title="${U.escapeHtml(it.name_en)}"></button>`;
+              }).join('')}
+            </div>
+            <button type="button" class="hero-ctrl-btn" id="hero-next-btn" aria-label="Next flavour">▶</button>
+            <a href="#/flavours" class="hero-explore-all-link">Browse All ${totalCount} Flavours →</a>
           </div>
         </div>
       `;
@@ -429,7 +441,17 @@ window.MuriApp = window.MuriApp || {};
         };
       }
 
-      stageEl.querySelectorAll('.hero-tab-btn').forEach(function (btn) {
+      document.getElementById('hero-prev-btn').onclick = function () {
+        activeIdx = (activeIdx - 1 + list.length) % list.length;
+        renderStage();
+      };
+
+      document.getElementById('hero-next-btn').onclick = function () {
+        activeIdx = (activeIdx + 1) % list.length;
+        renderStage();
+      };
+
+      stageEl.querySelectorAll('.hero-dot-btn').forEach(function (btn) {
         btn.onclick = function () {
           activeIdx = Number(btn.getAttribute('data-idx') || 0);
           renderStage();
@@ -447,7 +469,7 @@ window.MuriApp = window.MuriApp || {};
 
       stageEl.onmouseenter = clearHeroTimer;
       stageEl.onmouseleave = function () {
-        mountDynamicHeroStage(skus);
+        mountDynamicHeroStage(allActiveSkus);
       };
     }
   }
@@ -473,7 +495,9 @@ window.MuriApp = window.MuriApp || {};
       }
     }
 
-    const activeSkus = (catalog && catalog.activeSkus) || [];
+    const allActiveSkus = (catalog && catalog.activeSkus) || [];
+    // Display top 8 popular flavours on homepage, remaining 46 accessible via Search Catalogue
+    const homeGridSkus = allActiveSkus.slice(0, 8);
     const pollFlavours = (catalog && catalog.upcomingPollFlavours) || [];
     const settings = (catalog && catalog.settings) || {};
     const reviews = (catalog && catalog.approvedReviews) || [];
@@ -515,7 +539,7 @@ window.MuriApp = window.MuriApp || {};
               Light, bold, and hygienically sealed in air-tight pouches. From tangy Gondhoraj Lime to winter-style Nolen Gur, enjoy authentic Bengal snacking in ₹10–₹25 pocket packs.
             </p>
             <div class="flex flex-wrap gap-sm">
-              <a href="#/flavours" class="btn btn-primary">Shop All Flavours</a>
+              <a href="#/flavours" class="btn btn-primary">Browse All ${allActiveSkus.length || 54} Flavours</a>
               <button type="button" class="btn btn-gold" id="hero-combo-btn">Build Trial Combo Box</button>
             </div>
             <div class="hero-trust-strip">
@@ -525,26 +549,31 @@ window.MuriApp = window.MuriApp || {};
               <span class="trust-chip">Fast Kolkata Delivery</span>
             </div>
           </div>
-          <!-- Live Dynamic Interactive Hero Flavour Stage (Fully Scoped) -->
+          <!-- Clean Hero Stage (Max 5 Curated Spotlights) -->
           <div id="hero-stage-card"></div>
         </div>
       </section>
 
-      <!-- B2C SIGNATURE FLAVOURS -->
+      <!-- SIGNATURE FLAVOURS GRID -->
       <section class="container py-xl">
         <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
           <div>
             <div class="eyebrow">Most Loved Snacks</div>
             <h2>Signature Roasted Flavours</h2>
-            <p class="tagline-italic" style="margin:0;">Tap "+ Add to Bag" to mix flavours and check out on WhatsApp in seconds.</p>
+            <p class="tagline-italic" style="margin:0;">Showing top favourites out of our full ${allActiveSkus.length} flavour range.</p>
           </div>
-          <a href="#/flavours" class="btn btn-outline btn-sm">View Full Menu</a>
+          <a href="#/flavours" class="btn btn-outline btn-sm">View All ${allActiveSkus.length} Flavours &amp; Search →</a>
         </div>
         ${connectError ? U.emptyState('Could Not Load Live Menu', connectError, '<button type="button" class="btn btn-primary btn-sm" id="retry-cat-btn">Retry</button>') :
-          activeSkus.length > 0
-            ? `<div class="grid grid-4">${activeSkus.map(renderProductCard).join('')}</div>`
+          homeGridSkus.length > 0
+            ? `<div class="grid grid-4">${homeGridSkus.map(renderProductCard).join('')}</div>`
             : U.emptyState('Store Menu Loading', 'Connect your backend to load Muri Magic flavours.', '')
         }
+        ${allActiveSkus.length > 8 ? `
+          <div class="mt-lg text-center" style="text-align:center;">
+            <a href="#/flavours" class="btn btn-primary">Search &amp; Filter All ${allActiveSkus.length} Flavours →</a>
+          </div>
+        ` : ''}
       </section>
 
       <!-- CONSUMER FRESHNESS PROMISE -->
@@ -650,14 +679,14 @@ window.MuriApp = window.MuriApp || {};
       </section>
     `;
 
-    mountDynamicHeroStage(activeSkus);
+    mountDynamicHeroStage(allActiveSkus);
 
     const connBtn = document.getElementById('btn-connect-gas');
     if (connBtn) connBtn.onclick = U.openBackendSetupModal;
     const retryBtn = document.getElementById('retry-cat-btn');
     if (retryBtn) retryBtn.onclick = function () { renderHome(root, appState); };
     const comboBtn = document.getElementById('hero-combo-btn');
-    if (comboBtn) comboBtn.onclick = function () { addTrialComboToCart(activeSkus); };
+    if (comboBtn) comboBtn.onclick = function () { addTrialComboToCart(allActiveSkus); };
     const partyBtn = document.getElementById('btn-party-box');
     if (partyBtn) partyBtn.onclick = function () { openPartyBulkModal(settings); };
 
@@ -703,9 +732,12 @@ window.MuriApp = window.MuriApp || {};
       };
     });
 
-    wireCatalogEvents(activeSkus);
+    wireCatalogEvents(homeGridSkus);
   }
 
+  /**
+   * Searchable, Filterable 54-SKU Catalogue Page
+   */
   async function renderFlavours(root) {
     clearHeroTimer();
     root.innerHTML = `<div class="container py-xl">${U.skeletonGrid(4)}</div>`;
@@ -720,22 +752,53 @@ window.MuriApp = window.MuriApp || {};
     }
 
     const skus = catalog.activeSkus || [];
+    let currentCategory = 'ALL';
+    let searchQuery = '';
+
+    function getFilteredSkus() {
+      return skus.filter(function (s) {
+        const matchesCategory = (currentCategory === 'ALL') || (s.shelf_type === currentCategory);
+        const q = searchQuery.toLowerCase().trim();
+        const matchesSearch = !q ||
+          s.name_en.toLowerCase().indexOf(q) !== -1 ||
+          (s.name_bn && s.name_bn.indexOf(q) !== -1) ||
+          (s.description_en && s.description_en.toLowerCase().indexOf(q) !== -1);
+        return matchesCategory && matchesSearch;
+      });
+    }
+
+    function renderFilteredGrid() {
+      const filtered = getFilteredSkus();
+      const grid = document.getElementById('catalogue-grid');
+      const countLabel = document.getElementById('cat-results-count');
+      if (countLabel) countLabel.textContent = filtered.length + ' of ' + skus.length + ' flavours';
+
+      grid.innerHTML = filtered.length > 0
+        ? filtered.map(renderProductCard).join('')
+        : U.emptyState('No Flavours Match Your Search', 'Try clearing your search keyword or switching category pills.', '');
+      wireCatalogEvents(filtered);
+    }
 
     root.innerHTML = `
       <div class="container py-xl">
-        <div class="flex items-center justify-between flex-wrap gap-md mb-lg">
+        <div class="flex items-center justify-between flex-wrap gap-md mb-md">
           <div>
             <div class="eyebrow">Fresh Roasted Menu</div>
             <h1>All Muri Magic Flavours</h1>
-            <p class="tagline-italic" style="margin:0;">Crispy pocket packs starting at ₹10. Mix and match in your snack bag.</p>
+            <p class="tagline-italic" style="margin:0;"><span id="cat-results-count">${skus.length} of ${skus.length} flavours</span> available. Mix and match in your snack bag.</p>
           </div>
-          <div class="flex flex-wrap gap-xs" id="flavour-filters">
-            <button type="button" class="btn btn-primary btn-sm" data-filter="ALL">All Flavours</button>
-            <button type="button" class="btn btn-outline btn-sm" data-filter="DRY_SALTY">Spicy &amp; Salty</button>
-            <button type="button" class="btn btn-outline btn-sm" data-filter="JAGGERY">Sweet Jaggery</button>
-            <button type="button" class="btn btn-outline btn-sm" data-filter="FRAGILE">Zesty Lime</button>
+          <div style="flex: 1 1 280px; max-width: 380px;">
+            <input id="cat-search-input" type="search" placeholder="🔍 Search by flavour, spice, or name..." style="width:100%; min-height:44px; padding:0 14px; border:2px solid #111; border-radius:var(--radius-pill); font-family:var(--font-body); font-size:0.92rem;" />
           </div>
         </div>
+
+        <div class="flex flex-wrap gap-xs mb-lg" id="flavour-filters">
+          <button type="button" class="btn btn-primary btn-sm" data-filter="ALL">All (${skus.length})</button>
+          <button type="button" class="btn btn-outline btn-sm" data-filter="DRY_SALTY">Spicy &amp; Salty</button>
+          <button type="button" class="btn btn-outline btn-sm" data-filter="JAGGERY">Sweet &amp; Gur</button>
+          <button type="button" class="btn btn-outline btn-sm" data-filter="FRAGILE">Zesty Lime</button>
+        </div>
+
         <div id="catalogue-grid" class="grid grid-4">
           ${skus.length > 0 ? skus.map(renderProductCard).join('') : U.emptyState('No Flavours Loaded', 'Connect your Google Apps Script backend to load live snacks.', '')}
         </div>
@@ -743,17 +806,21 @@ window.MuriApp = window.MuriApp || {};
     `;
 
     wireCatalogEvents(skus);
+
+    const searchInput = document.getElementById('cat-search-input');
+    if (searchInput) {
+      searchInput.oninput = function (e) {
+        searchQuery = e.target.value;
+        renderFilteredGrid();
+      };
+    }
+
     document.querySelectorAll('#flavour-filters button').forEach(function (btn) {
       btn.onclick = function () {
         document.querySelectorAll('#flavour-filters button').forEach(function (b) { b.className = 'btn btn-outline btn-sm'; });
         btn.className = 'btn btn-primary btn-sm';
-        const f = btn.getAttribute('data-filter');
-        const filtered = f === 'ALL' ? skus : skus.filter(function (s) { return s.shelf_type === f; });
-        const grid = document.getElementById('catalogue-grid');
-        grid.innerHTML = filtered.length > 0
-          ? filtered.map(renderProductCard).join('')
-          : U.emptyState('No Flavours in This Filter', 'Tap "All Flavours" to browse all available packs.', '');
-        wireCatalogEvents(filtered);
+        currentCategory = btn.getAttribute('data-filter');
+        renderFilteredGrid();
       };
     });
   }
