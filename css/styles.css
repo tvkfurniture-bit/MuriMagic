@@ -1198,7 +1198,16 @@ h3 {
 }
 
 .brand-wordmark {
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  white-space: nowrap; /* <-- Prevents text from breaking into vertical lines */
+}
+
+.brand-wordmark span {
+  font-size: 0.68rem; /* <-- Slightly smaller on mobile so it fits perfectly */
+  color: var(--brand-red);
+  font-weight: 750;
 }
 
 .brand-wordmark strong {
