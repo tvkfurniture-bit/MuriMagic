@@ -344,7 +344,7 @@ window.MuriApp = window.MuriApp || {};
           <p style="font-size:0.86rem; color:var(--text-muted); margin-top:0;">${U.escapeHtml(sku.description_en || '')}</p>
         </div>
         <div class="flex flex-wrap gap-xs mt-md">
-          <button type="button" class="btn btn-primary btn-sm js-add-cart" data-sku="${U.escapeHtml(sku.sku_id)}" style="flex:1;">+ Add to Bag</button>
+          <button type="button" class="btn btn-primary btn-sm js-add-cart" data-sku="${U.escapeHtml(sku.sku_id)}" style="flex:1;">+ Add</button>
           <a class="btn btn-outline btn-sm" href="#/flavour/${U.escapeHtml(sku.sku_id)}">Details</a>
           <a class="btn btn-dark btn-sm" href="${U.escapeHtml(shareHref)}" target="_blank" rel="noopener noreferrer" aria-label="Share ${U.escapeHtml(sku.name_en)} on WhatsApp">
             ${App.ICONS.whatsapp()}
