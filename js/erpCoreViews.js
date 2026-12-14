@@ -187,7 +187,7 @@ window.MuriApp = window.MuriApp || {};
                 ${data.notifications.slice(0, 6).map(function (n) {
                   return `<div style="padding:10px; border:1px solid var(--border-light); border-radius:8px; background:var(--canvas-bg);">
                     <div class="flex justify-between items-center">${U.statusBadge(n.severity)} <span style="font-size:0.74rem; color:var(--text-muted);">${U.formatShortDate(n.created_at)}</span></div>
-                    <strong style="font-size:0.88rem;">${U.escapeHtml(n.title)}</strong>
+                    <strong style="font-size:0.88rem; color:var(--brand-forest);">${U.escapeHtml(n.title)}</strong>
                     <div style="font-size:0.8rem; color:var(--text-secondary);">${U.escapeHtml(n.message)}</div>
                   </div>`;
                 }).join('')}
@@ -267,13 +267,19 @@ window.MuriApp = window.MuriApp || {};
               <thead><tr><th>SKU</th><th>Flavour (EN / BN)</th><th>Status</th><th>Pack / MRP</th><th>Dist (68%)</th><th>Media</th><th>Action</th></tr></thead>
               <tbody>
                 ${list.map(function (s) {
+                  const urls = U.extractImageUrls ? U.extractImageUrls(s) : (s.image_url ? [s.image_url] : []);
+                  const mediaPill = urls.length > 0
+                    ? `<span class="badge badge-success">${urls.length} Photo${urls.length > 1 ? 's' : ''} ✓</span>`
+                    : '<span class="badge badge-warning">No Photo</span>';
+                  const videoPill = s.video_url ? '<span class="badge badge-gold">Video ✓</span>' : '';
+
                   return `<tr>
                     <td><strong>${U.escapeHtml(s.sku_id)}</strong></td>
                     <td><div>${U.escapeHtml(s.name_en)}</div><div class="bn-text" style="font-size:0.8rem; color:var(--brand-red);">${U.escapeHtml(s.name_bn)}</div></td>
                     <td>${U.statusBadge(s.status)}</td>
                     <td class="tabular">${U.escapeHtml(s.pack_size_g)}g · ${U.formatInr(s.mrp_inr)}</td>
                     <td class="tabular">${U.formatInr(s.dist_price_inr)}</td>
-                    <td>${s.image_url ? '<span class="badge badge-success">Photo ✓</span>' : '<span class="badge badge-warning">No Photo</span>'} ${s.video_url ? '<span class="badge badge-gold">Video ✓</span>' : ''}</td>
+                    <td>${mediaPill} ${videoPill}</td>
                     <td><button type="button" class="btn btn-outline btn-sm js-edit-sku" data-id="${U.escapeHtml(s.sku_id)}">Edit</button></td>
                   </tr>`;
                 }).join('')}
@@ -511,19 +517,20 @@ window.MuriApp = window.MuriApp || {};
             <div class="field"><label>Utility ₹/kg</label><input id="sk-util" type="number" step="0.5" value="${U.escapeHtml(s.default_utility_per_kg_inr || 0)}" /></div>
           </div>
           <div class="card" style="background:var(--brand-yellow-soft); padding:12px;">
-            <strong style="font-size:0.86rem;">Product Photo &amp; Video (Storefront Media)</strong>
+            <strong style="font-size:0.86rem;">Product Photos &amp; Video (Multiple Images Supported)</strong>
             <div class="form-grid form-grid-2 mt-sm">
               <div class="field">
-                <label for="sk-photo-file">Upload Pouch Photo (Drive Auto-Host)</label>
-                <input id="sk-photo-file" type="file" accept="image/*" />
+                <label for="sk-photo-file">Upload Pouch Photos (Select 1 or more)</label>
+                <input id="sk-photo-file" type="file" multiple accept="image/*" />
+                <span class="field-hint">Hold Ctrl / Cmd to select front, back, and texture photos together.</span>
               </div>
               <div class="field">
-                <label for="sk-img-url">Or Image URL (./assets/mm-01.jpg or https://)</label>
-                <input id="sk-img-url" value="${U.escapeHtml(s.image_url || '')}" placeholder="./assets/mm-01.jpg" />
+                <label for="sk-img-url">Image URLs (comma-separated or assets path)</label>
+                <textarea id="sk-img-url" rows="2" placeholder="./assets/mm01-front.jpg, ./assets/mm01-back.jpg">${U.escapeHtml(s.image_url || '')}</textarea>
               </div>
             </div>
             <div class="field mt-sm">
-              <label for="sk-vid-url">Product Video URL (YouTube / YouTube Shorts / Drive / MP4)</label>
+              <label for="sk-vid-url">Product Video URL (YouTube Shorts / YouTube / Drive preview / MP4)</label>
               <input id="sk-vid-url" value="${U.escapeHtml(s.video_url || '')}" placeholder="https://youtube.com/shorts/..." />
             </div>
           </div>
@@ -542,13 +549,48 @@ window.MuriApp = window.MuriApp || {};
           const saveBtn = document.getElementById('sk-submit-btn');
           saveBtn.disabled = true;
           saveBtn.textContent = 'Saving SKU...';
+
           try {
             const fileEl = document.getElementById('sk-photo-file');
-            let compressed = { base64: '', mimeType: '' };
-            if (fileEl && fileEl.files && fileEl.files[0]) {
-              saveBtn.textContent = 'Uploading Photo to Drive...';
-              compressed = await App.API.compressBillFile(fileEl.files[0]);
+            const files = (fileEl && fileEl.files) ? Array.from(fileEl.files) : [];
+            let currentUrls = document.getElementById('sk-img-url').value
+              .split(/[\r\n,]+/)
+              .map(function (u) { return u.trim(); })
+              .filter(function (u) { return Boolean(u); });
+
+            // Sequentially compress and upload each selected photo
+            for (let f = 0; f < files.length; f++) {
+              saveBtn.textContent = 'Uploading Photo ' + (f + 1) + ' of ' + files.length + '...';
+              const compressed = await App.API.compressBillFile(files[f]);
+              if (compressed && compressed.base64) {
+                const res = await App.API.callApi('saveSkuMaster', {
+                  sku_id: document.getElementById('sk-id').value.trim(),
+                  series: document.getElementById('sk-series').value,
+                  status: document.getElementById('sk-status').value,
+                  name_en: document.getElementById('sk-en').value.trim(),
+                  name_bn: document.getElementById('sk-bn').value.trim(),
+                  description_en: document.getElementById('sk-desc').value.trim(),
+                  pack_size_g: Number(document.getElementById('sk-pack').value),
+                  mrp_inr: Number(document.getElementById('sk-mrp').value),
+                  shelf_type: document.getElementById('sk-type').value,
+                  shelf_life_days: Number(document.getElementById('sk-days').value),
+                  spice_level: document.getElementById('sk-spice').value,
+                  simplicity_score: Number(document.getElementById('sk-simp').value),
+                  pouch_cost_inr: Number(document.getElementById('sk-pouch').value),
+                  sticker_cost_inr: Number(document.getElementById('sk-stick').value),
+                  default_labour_per_kg_inr: Number(document.getElementById('sk-lab').value),
+                  default_utility_per_kg_inr: Number(document.getElementById('sk-util').value),
+                  video_url: document.getElementById('sk-vid-url').value.trim(),
+                  imageFileBase64: compressed.base64,
+                  imageMimeType: compressed.mimeType
+                });
+                if (res && res.sku && res.sku.image_url) {
+                  currentUrls.push(res.sku.image_url);
+                }
+              }
             }
+
+            saveBtn.textContent = 'Finalizing SKU...';
             await App.API.callApi('saveSkuMaster', {
               sku_id: document.getElementById('sk-id').value.trim(),
               series: document.getElementById('sk-series').value,
@@ -566,13 +608,12 @@ window.MuriApp = window.MuriApp || {};
               sticker_cost_inr: Number(document.getElementById('sk-stick').value),
               default_labour_per_kg_inr: Number(document.getElementById('sk-lab').value),
               default_utility_per_kg_inr: Number(document.getElementById('sk-util').value),
-              image_url: document.getElementById('sk-img-url').value.trim(),
-              video_url: document.getElementById('sk-vid-url').value.trim(),
-              imageFileBase64: compressed.base64,
-              imageMimeType: compressed.mimeType
+              image_url: currentUrls.join(', '),
+              video_url: document.getElementById('sk-vid-url').value.trim()
             });
+
             U.closeModal();
-            U.toast('SKU saved!', 'info');
+            U.toast('SKU saved with ' + currentUrls.length + ' image(s)!', 'info');
             renderMasters(root, user);
           } catch (err) {
             U.toast(err.message, 'error');
