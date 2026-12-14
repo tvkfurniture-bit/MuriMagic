@@ -414,7 +414,7 @@ window.MuriApp = window.MuriApp || {};
               <div class="hero-stage-flavour-bn">${U.escapeHtml(cur.name_bn || '')}</div>
             </div>
             <div class="flex items-center gap-xs">
-              <button type="button" class="btn btn-primary btn-sm" id="hero-stage-add-btn">+ Add to Bag</button>
+              <button type="button" class="btn btn-primary btn-sm" id="hero-stage-add-btn">+ Add</button>
               <a class="btn btn-outline btn-sm" href="#/flavour/${U.escapeHtml(cur.sku_id)}">View</a>
             </div>
           </div>
@@ -667,7 +667,7 @@ window.MuriApp = window.MuriApp || {};
           </details>
           <details class="mb-sm">
             <summary style="font-weight:700; cursor:pointer;">How do I order multiple flavours together?</summary>
-            <p style="font-size:0.88rem; color:var(--text-muted);">Tap "+ Add to Bag" on any flavour (or "Build Trial Combo Box"), then open your Snack Bag to confirm your order on WhatsApp in one tap.</p>
+            <p style="font-size:0.88rem; color:var(--text-muted);">Tap "+ Add" on any flavour (or "Build Trial Combo Box"), then open your Snack Bag to confirm your order on WhatsApp in one tap.</p>
           </details>
           <details>
             <summary style="font-weight:700; cursor:pointer;">How long do the packs stay fresh?</summary>
@@ -877,7 +877,7 @@ window.MuriApp = window.MuriApp || {};
               <div class="field" style="width:90px;">
                 <input id="detail-qty" type="number" min="1" max="100" value="2" aria-label="Quantity" />
               </div>
-              <button type="button" class="btn btn-primary" id="detail-add-cart-btn">+ Add to Bag</button>
+              <button type="button" class="btn btn-primary" id="detail-add-cart-btn">+ Add</button>
               <button type="button" class="btn btn-gold" id="detail-buy-now-btn">Checkout Now</button>
               <a class="btn btn-dark btn-sm" href="${U.escapeHtml(shareHref)}" target="_blank" rel="noopener noreferrer">${App.ICONS.whatsapp()} Share</a>
             </div>
