@@ -14,6 +14,14 @@ window.MuriApp = window.MuriApp || {};
   const U = App.UI;
   const CART_KEY = 'muri_magic_cart_v1';
   let latestCatalogCache = null;
+  let heroAutoCycleTimer = null;
+
+  function clearHeroTimer() {
+    if (heroAutoCycleTimer) {
+      clearInterval(heroAutoCycleTimer);
+      heroAutoCycleTimer = null;
+    }
+  }
 
   /**
    * Persistent Multi-Item E-Commerce Snack Cart
@@ -356,12 +364,100 @@ window.MuriApp = window.MuriApp || {};
     });
   }
 
+  /**
+   * Mounts the dynamic, interactive Hero Flavour Carousel Stage
+   */
+  function mountDynamicHeroStage(skus) {
+    clearHeroTimer();
+    const stageEl = document.getElementById('hero-stage-card');
+    if (!stageEl) return;
+
+    const list = (skus && skus.length > 0) ? skus : [
+      { sku_id: 'MM-01', name_en: 'Crisp-Bites Classic', name_bn: 'ক্রিস্প-বাইটস ক্লাসিক', pack_size_g: 25, mrp_inr: 10, shelf_type: 'DRY_SALTY', spice_level: 'CRISPY' },
+      { sku_id: 'MM-02', name_en: 'Gondhoraj Lime Muri', name_bn: 'গন্ধরাজ লেবু মুড়ি', pack_size_g: 25, mrp_inr: 15, shelf_type: 'FRAGILE', spice_level: 'TANGY' },
+      { sku_id: 'MM-03', name_en: 'Nolen Gur Crunch', name_bn: 'নলেন গুড় ক্রাঞ্চ', pack_size_g: 30, mrp_inr: 20, shelf_type: 'JAGGERY', spice_level: 'SWEET' },
+      { sku_id: 'MM-04', name_en: 'Jhal Masala Muri', name_bn: 'ঝাল মশলা মুড়ি', pack_size_g: 25, mrp_inr: 15, shelf_type: 'DRY_SALTY', spice_level: 'SPICY' }
+    ];
+
+    let activeIdx = 0;
+
+    function renderStage() {
+      const cur = list[activeIdx] || list[0];
+      const hasPhoto = Boolean(cur.image_url);
+      const mediaContent = hasPhoto
+        ? `<img class="hero-real-photo" src="${U.escapeHtml(cur.image_url)}" alt="${U.escapeHtml(cur.name_en)}" />`
+        : App.ILLUSTRATIONS.studioPouchSvg(cur);
+
+      stageEl.innerHTML = `
+        <div class="hero-stage">
+          <div class="hero-stage-top">
+            <span class="stage-pill-black">
+              <span style="display:inline-block; width:7px; height:7px; background:#FFC700; border-radius:50%;"></span>
+              ROASTED LIGHT · ZERO FRY
+            </span>
+            <span class="stage-pill-red">${U.formatInr(cur.mrp_inr)} · ${U.escapeHtml(cur.pack_size_g)}g</span>
+          </div>
+
+          <div class="hero-stage-media">
+            ${mediaContent}
+          </div>
+
+          <div class="hero-stage-footer">
+            <div>
+              <div style="font-weight:800; font-size:1.05rem; color:#111111;">${U.escapeHtml(cur.name_en)}</div>
+              <div class="bn-text title-gold" style="font-size:0.88rem;">${U.escapeHtml(cur.name_bn || '')}</div>
+            </div>
+            <div class="flex items-center gap-xs">
+              <button type="button" class="btn btn-primary btn-sm" id="hero-stage-add-btn">+ Add to Bag</button>
+              <a class="btn btn-outline btn-sm" href="#/flavour/${U.escapeHtml(cur.sku_id)}">View</a>
+            </div>
+          </div>
+
+          <div class="hero-stage-tabs" aria-label="Select favourite flavour">
+            ${list.map(function (it, idx) {
+              const act = idx === activeIdx ? 'active' : '';
+              return `<button type="button" class="hero-tab-btn ${act}" data-idx="${idx}">${U.escapeHtml(it.name_en)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      const addBtn = document.getElementById('hero-stage-add-btn');
+      if (addBtn) {
+        addBtn.onclick = function () {
+          addToCart(cur, 1);
+        };
+      }
+
+      stageEl.querySelectorAll('.hero-tab-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          activeIdx = Number(btn.getAttribute('data-idx') || 0);
+          renderStage();
+        };
+      });
+    }
+
+    renderStage();
+
+    if (list.length > 1) {
+      heroAutoCycleTimer = setInterval(function () {
+        activeIdx = (activeIdx + 1) % list.length;
+        renderStage();
+      }, 5500);
+
+      stageEl.onmouseenter = clearHeroTimer;
+      stageEl.onmouseleave = function () {
+        mountDynamicHeroStage(skus);
+      };
+    }
+  }
+
   async function renderHome(root, appState) {
+    clearHeroTimer();
     root.innerHTML = `<div class="container py-xl">${U.skeletonGrid(3)}</div>`;
     let catalog = null;
     let connectError = '';
 
-    // Capture referral code if visitor arrived via ?ref=...
     const hashQuery = window.location.hash.split('?')[1] || window.location.search.slice(1);
     const refFromUrl = new URLSearchParams(hashQuery).get('ref');
     if (refFromUrl) {
@@ -408,7 +504,7 @@ window.MuriApp = window.MuriApp || {};
         </div>
       ` : ''}
 
-      <!-- B2C SNACK HERO BANNER (Yellow / Black / Red) -->
+      <!-- DYNAMIC SNACK HERO (Yellow / Black / Red) -->
       <section class="hero-snack-wrap">
         <div class="container hero-grid">
           <div>
@@ -429,9 +525,8 @@ window.MuriApp = window.MuriApp || {};
               <span class="trust-chip">Fast Kolkata Delivery</span>
             </div>
           </div>
-          <div>
-            ${App.ILLUSTRATIONS.heroShowcase()}
-          </div>
+          <!-- Live Dynamic Interactive Hero Flavour Stage -->
+          <div id="hero-stage-card"></div>
         </div>
       </section>
 
@@ -452,7 +547,7 @@ window.MuriApp = window.MuriApp || {};
         }
       </section>
 
-      <!-- CONSUMER FRESHNESS PROMISE (Zero ERP Jargon) -->
+      <!-- CONSUMER FRESHNESS PROMISE -->
       <section class="container mb-lg">
         <div class="card-rose-frame">
           <div class="eyebrow">Why Snackers Switch to Muri Magic</div>
@@ -462,7 +557,7 @@ window.MuriApp = window.MuriApp || {};
         </div>
       </section>
 
-      <!-- VIRAL GROWTH SECTION: REFERRAL GENERATOR & OFFICE/SOCIETY BOX -->
+      <!-- VIRAL GROWTH: REFERRAL GENERATOR & GROUP ORDERS -->
       <section class="container mt-lg mb-lg">
         <div class="grid grid-2">
           <div class="card" style="background:var(--brand-yellow-soft); border:2px solid var(--brand-black);">
@@ -555,6 +650,8 @@ window.MuriApp = window.MuriApp || {};
       </section>
     `;
 
+    mountDynamicHeroStage(activeSkus);
+
     const connBtn = document.getElementById('btn-connect-gas');
     if (connBtn) connBtn.onclick = U.openBackendSetupModal;
     const retryBtn = document.getElementById('retry-cat-btn');
@@ -610,6 +707,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   async function renderFlavours(root) {
+    clearHeroTimer();
     root.innerHTML = `<div class="container py-xl">${U.skeletonGrid(4)}</div>`;
     let catalog = { activeSkus: [], settings: {} };
     try {
@@ -661,6 +759,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   async function renderFlavourDetail(root, skuId) {
+    clearHeroTimer();
     root.innerHTML = `<div class="container py-xl">${U.skeletonGrid(2)}</div>`;
     let catalog = { activeSkus: [], settings: {}, approvedReviews: [] };
     try {
@@ -738,6 +837,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   function renderKiranaPartners(root) {
+    clearHeroTimer();
     root.innerHTML = `
       <div class="container py-xl">
         <div class="grid grid-2" style="align-items:start;">
@@ -805,6 +905,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   async function renderAbout(root) {
+    clearHeroTimer();
     root.innerHTML = `
       <div class="container py-xl">
         <div class="grid grid-2" style="align-items:start;">
@@ -865,6 +966,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   async function renderPortal(root, queryStr) {
+    clearHeroTimer();
     const params = new URLSearchParams(queryStr || '');
     const qrBatch = (params.get('batch') || params.get('b') || '').toUpperCase();
     const session = App.API.getSession();
@@ -1011,6 +1113,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   function renderContact(root, appState) {
+    clearHeroTimer();
     const settings = (appState && appState.ping && appState.ping.settings) || {};
     const waHref = U.buildWhatsAppLink(settings.whatsappNumber || App.CONFIG.SOCIAL_LINKS.whatsappFallback, 'Namaskar Muri Magic! I have a question about snack orders.');
     root.innerHTML = `
@@ -1036,6 +1139,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   function renderLegal(root, mode) {
+    clearHeroTimer();
     const isPrivacy = mode === 'privacy';
     root.innerHTML = `
       <div class="container py-xl">
@@ -1061,6 +1165,7 @@ window.MuriApp = window.MuriApp || {};
   }
 
   function renderLogin(root, appState, queryStr) {
+    clearHeroTimer();
     const params = new URLSearchParams(queryStr || '');
     const needsSetup = Boolean(appState && appState.ping && appState.ping.needsInitialSetup);
     const initialTab = params.get('tab') === 'setup' && needsSetup
