@@ -148,16 +148,28 @@ window.MuriApp = window.MuriApp || {};
   }
 
   /**
-   * Renders a real product photo when `sku.image_url` is configured,
-   * with instant fallback to the Yellow/Black/Red vector pouch visual.
+   * Parses multiple URLs from image_url (supports comma-separated, newline-separated, or single URL).
+   */
+  function extractImageUrls(sku) {
+    const raw = String((sku && sku.image_url) || '').trim();
+    if (!raw) return [];
+    return raw.split(/[\r\n,]+/)
+      .map(function (u) { return u.trim(); })
+      .filter(function (u) { return Boolean(u); });
+  }
+
+  /**
+   * Renders the primary product card media (uses the first image in list, falls back to SVG).
    */
   function renderProductMediaHtml(sku) {
-    const imgUrl = String((sku && sku.image_url) || '').trim();
+    const urls = extractImageUrls(sku);
+    const primaryUrl = urls.length > 0 ? urls[0] : '';
     const hasVideo = Boolean(sku && sku.video_url);
+    const multiBadge = urls.length > 1 ? `<span style="position:absolute; bottom:10px; right:10px; background:rgba(17,17,17,0.82); color:#FFC700; border-radius:var(--radius-pill); padding:2px 8px; font-size:0.72rem; font-weight:700;">+${urls.length - 1} photos</span>` : '';
     const svgFallback = App.ILLUSTRATIONS.pouchCardSvg(sku && sku.shelf_type);
 
-    const visual = imgUrl
-      ? `<img class="product-photo" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(sku.name_en || 'Muri Magic Snack')}" loading="lazy" onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='block';}" />
+    const visual = primaryUrl
+      ? `<img class="product-photo" src="${escapeHtml(primaryUrl)}" alt="${escapeHtml(sku.name_en || 'Muri Magic Snack')}" loading="lazy" onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='block';}" />
          <div style="display:none;">${svgFallback}</div>`
       : svgFallback;
 
@@ -167,6 +179,41 @@ window.MuriApp = window.MuriApp || {};
         <span class="price-badge">${formatInr((sku && sku.mrp_inr) || 0)}</span>
         ${visual}
         ${hasVideo ? '<span class="video-pill-badge">▶ Crunch Video</span>' : ''}
+        ${multiBadge}
+      </div>
+    `;
+  }
+
+  /**
+   * Renders an interactive multi-image thumbnail gallery for Flavour Detail view.
+   */
+  function renderProductGalleryHtml(sku) {
+    const urls = extractImageUrls(sku);
+    const svgFallback = App.ILLUSTRATIONS.pouchCardSvg(sku && sku.shelf_type);
+    const primary = urls.length > 0 ? urls[0] : '';
+
+    if (urls.length <= 1) {
+      return renderProductMediaHtml(sku);
+    }
+
+    return `
+      <div class="product-gallery-wrap">
+        <div class="product-media-box" style="margin-bottom:10px;">
+          <span class="weight-badge">${escapeHtml((sku && sku.pack_size_g) || 25)}g</span>
+          <span class="price-badge">${formatInr((sku && sku.mrp_inr) || 0)}</span>
+          <img id="gallery-main-img" class="product-photo" src="${escapeHtml(primary)}" alt="${escapeHtml(sku.name_en)}" onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='block';}" />
+          <div style="display:none;">${svgFallback}</div>
+        </div>
+        <div class="flex gap-xs flex-wrap" id="gallery-thumbs" style="justify-content:center;">
+          ${urls.map(function (u, idx) {
+            const isAct = idx === 0 ? 'border:2px solid var(--brand-red);' : 'border:2px solid #D4D4D8; opacity:0.75;';
+            return `
+              <button type="button" class="js-thumb-btn" data-src="${escapeHtml(u)}" style="padding:0; width:52px; height:52px; border-radius:8px; overflow:hidden; background:#FFF; cursor:pointer; ${isAct}">
+                <img src="${escapeHtml(u)}" style="width:100%; height:100%; object-fit:cover;" alt="Thumbnail ${idx + 1}" />
+              </button>
+            `;
+          }).join('')}
+        </div>
       </div>
     `;
   }
@@ -422,6 +469,7 @@ window.MuriApp = window.MuriApp || {};
     const fmt = FORMAT_INFO_L[maskId];
     for (let i = 0; i < 15; i++) {
       const bit = (fmt >> i) & 1;
+
       if (i < 6) mod[8][i] = bit;
       else if (i < 8) mod[8][i + 1] = bit;
       else mod[8][N - 15 + i] = bit;
@@ -551,7 +599,9 @@ window.MuriApp = window.MuriApp || {};
     skeletonGrid: skeletonGrid,
     emptyState: emptyState,
     statusBadge: statusBadge,
+    extractImageUrls: extractImageUrls,
     renderProductMediaHtml: renderProductMediaHtml,
+    renderProductGalleryHtml: renderProductGalleryHtml,
     renderVideoPlayerHtml: renderVideoPlayerHtml,
     renderBarChartSvg: renderBarChartSvg,
     buildWhatsAppLink: buildWhatsAppLink,
