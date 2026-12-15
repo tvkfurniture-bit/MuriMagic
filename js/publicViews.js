@@ -318,14 +318,59 @@ window.MuriApp = window.MuriApp || {};
     });
   }
 
+  function buildProductShareRowHtml(sku, shareUrl) {
+    const shareText = 'Try Muri Magic ' + sku.name_en + ' (' + sku.pack_size_g + 'g @ ₹' + sku.mrp_inr + ')! ' + shareUrl;
+    const waHref = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(shareText);
+    const fbHref = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareUrl);
+
+    return `
+      <div class="product-share-row">
+        <span class="product-share-label">Share:</span>
+        <div class="product-share-icons">
+          <a class="share-icon-pill share-wa" href="${U.escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" aria-label="Share ${U.escapeHtml(sku.name_en)} on WhatsApp" title="Share on WhatsApp">
+            ${App.ICONS.whatsapp()}
+          </a>
+          <a class="share-icon-pill share-fb" href="${U.escapeHtml(fbHref)}" target="_blank" rel="noopener noreferrer" aria-label="Share ${U.escapeHtml(sku.name_en)} on Facebook" title="Share on Facebook">
+            ${App.ICONS.facebook()}
+          </a>
+          <button type="button" class="share-icon-pill share-ig js-share-ig" data-title="${U.escapeHtml(sku.name_en)}" data-text="${U.escapeHtml(shareText)}" data-url="${U.escapeHtml(shareUrl)}" aria-label="Share ${U.escapeHtml(sku.name_en)} on Instagram" title="Share on Instagram">
+            ${App.ICONS.instagram()}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function wireInstagramShareButtons() {
+    document.querySelectorAll('.js-share-ig').forEach(function (btn) {
+      btn.onclick = async function () {
+        const title = btn.getAttribute('data-title') || 'Muri Magic Snack';
+        const text = btn.getAttribute('data-text') || '';
+        const url = btn.getAttribute('data-url') || window.location.href;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: title, text: text, url: url });
+            return;
+          } catch (e) { /* user cancelled or fallback */ }
+        }
+        if (navigator.clipboard) {
+          try { await navigator.clipboard.writeText(url); } catch (e) {}
+        }
+        U.toast('Product link copied! Paste in your Instagram Story or Bio.', 'info');
+        window.open(App.CONFIG.SOCIAL_LINKS.instagram || 'https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+      };
+    });
+  }
+
+  /**
+   * Product Card: 2 Side-by-Side Buttons ("Add to Cart" & "Details") + Vector Social Icons Below
+   */
   function renderProductCard(sku) {
     const stockBadge = sku.available_packs > 0
       ? `<span class="badge badge-success">In Stock (${U.escapeHtml(sku.available_packs)} ready)</span>`
       : `<span class="badge badge-gold">Roasted Fresh to Order</span>`;
 
     const shareUrl = window.location.href.split('#')[0] + '#/flavour/' + encodeURIComponent(sku.sku_id);
-    const shareMsg = `Craving crispy snacks? Try Muri Magic ${sku.name_en} (${sku.pack_size_g}g @ ₹${sku.mrp_inr})! ${shareUrl}`;
-    const shareHref = U.buildWhatsAppLink('', shareMsg);
 
     return `
       <article class="product-card" data-sku="${U.escapeHtml(sku.sku_id)}">
@@ -343,12 +388,12 @@ window.MuriApp = window.MuriApp || {};
           <div class="bn-text title-gold" style="font-size:0.95rem; margin-bottom:6px;">${U.escapeHtml(sku.name_bn || '')}</div>
           <p style="font-size:0.86rem; color:var(--text-muted); margin-top:0;">${U.escapeHtml(sku.description_en || '')}</p>
         </div>
-        <div class="flex flex-wrap gap-xs mt-md">
-          <button type="button" class="btn btn-primary btn-sm js-add-cart" data-sku="${U.escapeHtml(sku.sku_id)}" style="flex:1;">+ Add</button>
-          <a class="btn btn-outline btn-sm" href="#/flavour/${U.escapeHtml(sku.sku_id)}">Details</a>
-          <a class="btn btn-dark btn-sm" href="${U.escapeHtml(shareHref)}" target="_blank" rel="noopener noreferrer" aria-label="Share ${U.escapeHtml(sku.name_en)} on WhatsApp">
-            ${App.ICONS.whatsapp()}
-          </a>
+        <div>
+          <div class="product-card-actions">
+            <button type="button" class="btn btn-primary btn-sm js-add-cart" data-sku="${U.escapeHtml(sku.sku_id)}">Add to Cart</button>
+            <a class="btn btn-outline btn-sm" href="#/flavour/${U.escapeHtml(sku.sku_id)}">Details</a>
+          </div>
+          ${buildProductShareRowHtml(sku, shareUrl)}
         </div>
       </article>
     `;
@@ -363,6 +408,7 @@ window.MuriApp = window.MuriApp || {};
         if (sku) addToCart(sku, 1);
       };
     });
+    wireInstagramShareButtons();
   }
 
   /**
@@ -414,8 +460,8 @@ window.MuriApp = window.MuriApp || {};
               <div class="hero-stage-flavour-bn">${U.escapeHtml(cur.name_bn || '')}</div>
             </div>
             <div class="flex items-center gap-xs">
-              <button type="button" class="btn btn-primary btn-sm" id="hero-stage-add-btn">+ Add</button>
-              <a class="btn btn-outline btn-sm" href="#/flavour/${U.escapeHtml(cur.sku_id)}">View</a>
+              <button type="button" class="btn btn-primary btn-sm" id="hero-stage-add-btn">Add to Cart</button>
+              <a class="btn btn-outline btn-sm" href="#/flavour/${U.escapeHtml(cur.sku_id)}">Details</a>
             </div>
           </div>
 
@@ -667,7 +713,7 @@ window.MuriApp = window.MuriApp || {};
           </details>
           <details class="mb-sm">
             <summary style="font-weight:700; cursor:pointer;">How do I order multiple flavours together?</summary>
-            <p style="font-size:0.88rem; color:var(--text-muted);">Tap "+ Add" on any flavour (or "Build Trial Combo Box"), then open your Snack Bag to confirm your order on WhatsApp in one tap.</p>
+            <p style="font-size:0.88rem; color:var(--text-muted);">Tap "Add to Cart" on any flavour (or "Build Trial Combo Box"), then open your Snack Bag to confirm your order on WhatsApp in one tap.</p>
           </details>
           <details>
             <summary style="font-weight:700; cursor:pointer;">How long do the packs stay fresh?</summary>
@@ -845,7 +891,7 @@ window.MuriApp = window.MuriApp || {};
     }
 
     const skuReviews = (catalog.approvedReviews || []).filter(function (r) { return r.sku_id === sku.sku_id; });
-    const shareHref = U.buildWhatsAppLink('', 'Try Muri Magic ' + sku.name_en + ' (' + sku.pack_size_g + 'g @ ₹' + sku.mrp_inr + ') ' + window.location.href);
+    const shareUrl = window.location.href;
 
     root.innerHTML = `
       <div class="container py-xl">
@@ -874,13 +920,13 @@ window.MuriApp = window.MuriApp || {};
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-sm">
-              <div class="field" style="width:90px;">
+              <div class="field" style="width:84px;">
                 <input id="detail-qty" type="number" min="1" max="100" value="2" aria-label="Quantity" />
               </div>
-              <button type="button" class="btn btn-primary" id="detail-add-cart-btn">+ Add</button>
+              <button type="button" class="btn btn-primary" id="detail-add-cart-btn">Add to Cart</button>
               <button type="button" class="btn btn-gold" id="detail-buy-now-btn">Checkout Now</button>
-              <a class="btn btn-dark btn-sm" href="${U.escapeHtml(shareHref)}" target="_blank" rel="noopener noreferrer">${App.ICONS.whatsapp()} Share</a>
             </div>
+            ${buildProductShareRowHtml(sku, shareUrl)}
           </div>
         </div>
         <div class="mt-lg">
@@ -910,6 +956,8 @@ window.MuriApp = window.MuriApp || {};
         btn.style.opacity = '1';
       };
     });
+
+    wireInstagramShareButtons();
 
     document.getElementById('detail-add-cart-btn').onclick = function () {
       addToCart(sku, Number(document.getElementById('detail-qty').value || 1));
