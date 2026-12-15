@@ -65,6 +65,14 @@ window.MuriApp = window.MuriApp || {};
     }
   }
 
+  async function performLogout() {
+    try { await App.API.callApi('logout', {}); } catch (e) { /* ignore network fail on logout */ }
+    App.API.clearSession();
+    U.toast('Signed out safely.', 'info');
+    window.location.hash = '#/';
+    handleRoute();
+  }
+
   function renderHeader(routePath, session) {
     const header = document.getElementById('app-header');
     if (!header) return;
@@ -82,20 +90,34 @@ window.MuriApp = window.MuriApp || {};
     ];
 
     let authButtons = '';
+    let drawerAuthHtml = '';
+
     if (!user) {
       authButtons = `
         ${!App.CONFIG.isGasConfigured() ? '<button type="button" class="btn btn-gold btn-sm" id="hdr-connect-btn">Setup API</button>' : ''}
         <a href="#/login" class="btn btn-outline btn-sm">Sign In</a>
+      `;
+      drawerAuthHtml = `
+        ${!App.CONFIG.isGasConfigured() ? '<button type="button" class="btn btn-gold btn-sm" id="drawer-connect-btn">Setup API</button>' : ''}
+        <a href="#/login" class="btn btn-primary btn-sm" style="justify-content:center;">Sign In / Create Account</a>
       `;
     } else if (isErpUser) {
       authButtons = `
         <a href="#/erp/dashboard" class="btn btn-dark btn-sm">MuriOps</a>
         <button type="button" class="btn btn-outline btn-sm" id="hdr-logout-btn">Logout</button>
       `;
+      drawerAuthHtml = `
+        <a href="#/erp/dashboard" class="btn btn-dark btn-sm">Open MuriOps ERP</a>
+        <button type="button" class="btn btn-outline btn-sm" id="drawer-logout-btn">Logout (${U.escapeHtml(user.name)})</button>
+      `;
     } else {
       authButtons = `
         <a href="#/portal" class="btn btn-outline btn-sm">My Orders</a>
         <button type="button" class="btn btn-outline btn-sm" id="hdr-logout-btn">Logout</button>
+      `;
+      drawerAuthHtml = `
+        <a href="#/portal" class="btn btn-primary btn-sm">My Orders</a>
+        <button type="button" class="btn btn-outline btn-sm" id="drawer-logout-btn">Logout (${U.escapeHtml(user.name)})</button>
       `;
     }
 
@@ -125,10 +147,12 @@ window.MuriApp = window.MuriApp || {};
       </div>
       <div id="mobile-drawer" class="mobile-drawer hidden">
         ${links.map(function (l) {
-          return `<a class="nav-link" href="${l.href}">${U.escapeHtml(l.label)}</a>`;
+          const act = routePath === l.href.slice(1) ? 'active' : '';
+          return `<a class="nav-link ${act}" href="${l.href}">${U.escapeHtml(l.label)}</a>`;
         }).join('')}
-        ${isErpUser ? '<a class="nav-link" href="#/erp/dashboard">MuriOps Dashboard</a>' : ''}
-        ${!user ? '<a class="nav-link" href="#/login">Sign In / Account</a>' : ''}
+        <div class="grid mt-sm" style="gap:8px; padding-top:8px; border-top:1px solid var(--border-light);">
+          ${drawerAuthHtml}
+        </div>
       </div>
     `;
 
@@ -153,15 +177,21 @@ window.MuriApp = window.MuriApp || {};
 
     const connBtn = document.getElementById('hdr-connect-btn');
     if (connBtn) connBtn.onclick = U.openBackendSetupModal;
+    const drawerConnBtn = document.getElementById('drawer-connect-btn');
+    if (drawerConnBtn) {
+      drawerConnBtn.onclick = function () {
+        if (drawer) drawer.classList.add('hidden');
+        U.openBackendSetupModal();
+      };
+    }
 
     const logoutBtn = document.getElementById('hdr-logout-btn');
-    if (logoutBtn) {
-      logoutBtn.onclick = async function () {
-        try { await App.API.callApi('logout', {}); } catch (e) { /* ignore network fail on logout */ }
-        App.API.clearSession();
-        U.toast('Signed out safely.', 'info');
-        window.location.hash = '#/';
-        handleRoute();
+    if (logoutBtn) logoutBtn.onclick = performLogout;
+    const drawerLogoutBtn = document.getElementById('drawer-logout-btn');
+    if (drawerLogoutBtn) {
+      drawerLogoutBtn.onclick = function () {
+        if (drawer) drawer.classList.add('hidden');
+        performLogout();
       };
     }
   }
