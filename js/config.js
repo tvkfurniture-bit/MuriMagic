@@ -14,7 +14,7 @@ window.MuriApp = window.MuriApp || {};
    * Paste your deployed Google Apps Script Web App URL below before publishing
    * to GitHub Pages (e.g. 'https://script.google.com/macros/s/AKfycb.../exec').
    */
-  const DEFAULT_GAS_WEBAPP_URL = 'REPLACE_WITH_YOUR_DEPLOYED_GAS_WEBAPP_EXEC_URL';
+  const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyLYlO4RH73StN9ZayL3ZuKRIyRmZsoiA2t2BBYq2z7Qkirhh-EA1uSzy0pQkArAaOp/exec';
 
   App.CONFIG = {
     BRAND_NAME: 'Muri Magic',
